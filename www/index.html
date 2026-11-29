@@ -622,43 +622,87 @@ const nickKey=(m,s)=>lineOf(s)+' × '+lineOf(m);
 function nickVal(m,s){const u=hstr(nickKey(m,s))%100;return u<7?4.5:u<22?2.5:u<72?0:u<90?-1.5:-3.5;}
 const nickKnown=(m,s)=>{const k=nickKey(m,s);return G&&G.nicks&&G.nicks[k]!==undefined?G.nicks[k]:null;};
 const ancOf=(h,k)=>(h.anc&&h.anc[k]!==undefined)?h.anc[k]:h[k];
+/* ============================================================
+   GENÉTICA CUANTITATIVA REAL (modelo animal, como en los programas de cría de AQHA / zootecnia)
+   Fenotipo   P = μ + A + E            (A = valor genético aditivo, E = ambiente: entrenamiento, crianza, suerte)
+   Heredabilidad h² = σ²A / σ²P        (velocidad 0.45 · arranque 0.35 · resistencia 0.40, rango publicado para cuarto de milla)
+   Valor genético estimado (VGE/EBV) con su propio registro:      VGE = μ + h²·(P − μ)
+   Con registro propio + promedio de los padres (índice de selección): VGE = μ + b·(P − μ) + (1 − b)·(PP − μ),  b = h² / (2 − h²)
+   Potro:  A = (A_padre + A_madre)/2 + MS,   MS ~ N(0, ½·σ²A·(1 − F̄))   (muestreo mendeliano)
+           P = A + E − depresión por consanguinidad,   E ~ N(0, σ²P·(1 − h²))
+   Consanguinidad de Wright:  F = Σ (½)^(n1 + n2 + 1)  por cada ancestro común
+   ============================================================ */
+const GEN={MU:63,SP:14,H2:{speed:0.45,start:0.35,stamina:0.40},ID:0.2,LEG:0.85};
+const gSA=k=>GEN.SP*Math.sqrt(GEN.H2[k]),gSE=k=>GEN.SP*Math.sqrt(1-GEN.H2[k]);
+function gZ(name,k){const a=(hstr('a|'+name+'|'+k)%99991+0.5)/99991,b=(hstr(k+'|b|'+name+'|z')%99989+0.5)/99989;return Math.sqrt(-2*Math.log(a))*Math.cos(2*Math.PI*b);}
+const gNat=(h,k)=>(h[k]==null?GEN.MU:h[k])-((h.trn&&h.trn[k])||0);
+const gLeg=h=>isLegSire(h);
+/* valor genético verdadero (oculto): los potros nacidos en el juego lo traen; a los demás se les asigna según su fenotipo */
+function gTrue(h,k){
+  if(h.gA&&h.gA[k]!=null)return h.gA[k];
+  const P=gNat(h,k),M=GEN.MU,h2=GEN.H2[k];
+  if(gLeg(h))return M+GEN.LEG*(P-M)+gZ(h.name,k)*gSA(k)*0.22;
+  return M+h2*(P-M)+gZ(h.name,k)*gSA(k)*Math.sqrt(1-h2);
+}
+/* valor genético estimado (lo que puede saber el criador) y su exactitud */
+function gEBV(h,k){
+  const P=gNat(h,k),M=GEN.MU,h2=GEN.H2[k];
+  if(gLeg(h))return M+GEN.LEG*(P-M);
+  if(h.gpa&&h.gpa[k]!=null){const b=h2/(2-h2);return M+b*(P-M)+(1-b)*(h.gpa[k]-M);}
+  return M+h2*(P-M);
+}
+function gAcc(h,k){const h2=GEN.H2[k];if(gLeg(h))return 0.95;if(h.gpa&&h.gpa[k]!=null){const b=h2/(2-h2);return Math.sqrt(b*h2+(1-b)/2);}return Math.sqrt(h2);}
+function trnAdd(h,k,d){if(!d)return;h.trn=h.trn||{};h.trn[k]=(h.trn[k]||0)+d;}
+/* pedigrí por nombres (hasta 4 generaciones) y coeficiente de consanguinidad de Wright */
+const gNode=x=>({n:x.name,s:x.ped&&x.ped.s?x.ped.s:(x.sireName?{n:x.sireName}:null),d:x.ped&&x.ped.d?x.ped.d:(x.damName?{n:x.damName}:null)});
+function gAncs(node,d,out,max,path){if(!node||d>max)return out;path=path||[];const n=node.n,ok=n&&!/^(—|Desconocid[oa])$/.test(n);if(ok)(out[n]=out[n]||[]).push({d,p:path});const np=ok?path.concat(n):path;gAncs(node.s,d+1,out,max,np);gAncs(node.d,d+1,out,max,np);return out;}
+function wrightF(m,s){
+  const so=(s.id&&findSire(s.id))||s,A=gAncs(gNode(so),0,{},4),B=gAncs(gNode(m),0,{},4);
+  let F=0;const com=[];
+  /* regla de Wright: un camino no puede pasar dos veces por el mismo caballo */
+  for(const n in A)if(B[n]){let c=0;A[n].forEach(i=>B[n].forEach(j=>{if(i.p.some(x=>j.p.includes(x)))return;c+=Math.pow(0.5,i.d+j.d+1);}));if(c>0){F+=c;com.push({n,c});}}
+  com.sort((a,b)=>b.c-a.c);
+  return{F:Math.min(0.5,F),com};
+}
 function predict(m,s){
   const lm=Math.log(m.dist),ls=Math.log(s.dist);
   const g=Math.min(1,Math.abs(lm-ls)/Math.log(4));
-  const bonus=5*Math.exp(-Math.pow((g-0.15)/0.3,2))-4*Math.max(0,g-0.55)/0.45;
-  const pA0=STATS.reduce((q,[k])=>q+m[k]+s[k],0)/(STATS.length*2);
   const vg=(vigor(m)+vigor(s))/2;
-  const sigma=(5+7*g+0.1*Math.max(0,pA0-70))*(1+(1-vg)*0.8);
-  const lnMean=(lm+ls)/2, sigLn=0.04+0.10*g;
-  const stats={};
-  const nick=nickVal(m,s),statsShown={};
+  const lnMean=(lm+ls)/2,sigLn=0.04+0.10*g;
+  const W=wrightF(m,s),Fb=((m.F||0)+(s.F||0))/2;
+  const nick=nickVal(m,s),nk=nickKnown(m,s)!==null;
+  const stats={},statsShown={},ebv={s:{},d:{}},sd={},acc={s:{},d:{}},pa={};let sig=0;
   for(const [k] of STATS){
-    /* herencia ponderada: padre 40% · madre 40% · abuelos (línea ancestral) 20% */
-    const avg=0.4*s[k]+0.4*m[k]+0.2*(ancOf(m,k)+ancOf(s,k))/2;
-    /* regresión a la media: cuanto más alto el promedio de los padres, más cae */
-    const reg=0.12+0.009*Math.max(0,avg-72)+0.01*Math.max(0,avg-85);
-    const base=avg+reg*(60-avg)+bonus+labBonus(k,s)+genBonus(k,avg)-(1-vg)*12;
-    stats[k]=clamp(base+nick,20,99);statsShown[k]=clamp(base+(nickKnown(m,s)!==null?nick:0),20,99);}
-  const pAvg=STATS.reduce((q,[k])=>q+m[k]+s[k],0)/(STATS.length*2);
-  const ceil=Math.min(99,pAvg+9-(1-vg)*8+LAB.slice(0,3).reduce((q,l)=>q+labBonus(l.k,s),0)/3+genCeil());
-  return{g,bonus,sigma,lnMean,sigLn,dist:Math.exp(lnMean),stats,statsShown,nick,ceil,vg};
+    const es=gEBV(s,k),ed=gEBV(m,k);ebv.s[k]=es;ebv.d[k]=ed;acc.s[k]=gAcc(s,k);acc.d[k]=gAcc(m,k);
+    pa[k]=(es+ed)/2;
+    const ext=labBonus(k,s)+genBonus(k,pa[k])-(1-vg)*8-GEN.ID*W.F*100;
+    stats[k]=clamp(pa[k]+ext+nick,20,99);statsShown[k]=clamp(pa[k]+ext+(nk?nick:0),20,99);
+    const sa2=gSA(k)**2;
+    sd[k]=Math.sqrt(0.5*sa2*(1-Fb)+gSE(k)**2+sa2*((1-acc.s[k]**2)+(1-acc.d[k]**2))/4);sig+=sd[k]/STATS.length;
+  }
+  return{g,bonus:0,sigma:sig,sd,lnMean,sigLn,dist:Math.exp(lnMean),stats,statsShown,nick,ceil:99,vg,F:W.F,com:W.com,ebv,acc,pa};
 }
-function breed(m,s){
+/* est=true: simula con lo que sabe el criador (VGE), para la predicción; si no, usa los valores genéticos verdaderos */
+function breed(m,s,est){
   const p=predict(m,s);
   let dist=clamp(Math.exp(p.lnMean+randn()*p.sigLn),110,440);
   {const gl=genActive();if(gl.length&&Math.random()<0.45)dist=clamp(Math.exp((Math.log(dist)+Math.log(gl[0].dist))/2),110,440);}
   const tilt=T(dist)-(T(m.dist)+T(s.dist))/2;
-  const f={};
-  /* tirada genética del cruce: afecta a todo el potro (joya, regular o descalabro), aunque los padres sean finos */
-  const u=Math.random(),z=u<0.18+(1-p.vg)*0.25?randn()*0.8-1.9:u>0.95?randn()*0.8+1.5:randn()*0.9;
-  for(const [k] of STATS)f[k]=p.stats[k]+z*p.sigma*0.8+randn()*p.sigma*0.5;
+  const Fb=((m.F||0)+(s.F||0))/2;
+  const f={gA:{},gpa:{}};
+  for(const [k] of STATS){
+    const As=est?p.ebv.s[k]+randn()*gSA(k)*Math.sqrt(1-p.acc.s[k]**2):gTrue(s,k);
+    const Ad=est?p.ebv.d[k]+randn()*gSA(k)*Math.sqrt(1-p.acc.d[k]**2):gTrue(m,k);
+    const A=(As+Ad)/2+randn()*gSA(k)*Math.sqrt(0.5*(1-Fb));
+    const E=randn()*gSE(k);
+    const ext=labBonus(k,s)+genBonus(k,p.pa[k])-(1-p.vg)*8-GEN.ID*p.F*100;
+    f[k]=A+E+ext+p.nick;f.gA[k]=Math.round(A*10)/10;f.gpa[k]=Math.round(p.pa[k]*10)/10;
+  }
   f.start-=30*tilt;f.stamina+=30*tilt;
-  /* techo genético: hijos de padres modestos casi nunca llegan a 99; a veces la suerte rompe el techo */
-  const lucky=Math.random()<0.04?6:0,cap=Math.min(99,p.ceil+lucky);
-  for(const k in f)f[k]=Math.round(clamp(Math.min(f[k],cap),20,99));
+  for(const [k] of STATS)f[k]=Math.round(clamp(f[k],20,99));
   f.dist=snapDist(dist);
   f.anc={};for(const [k] of STATS)f.anc[k]=(m[k]+s[k])/2;
-  f.nick=p.nick;
+  f.nick=p.nick;f.F=Math.round(p.F*10000)/10000;
   return f;
 }
 function related(a,b){
@@ -877,7 +921,7 @@ function genSelectLots(rep){
     ensureRLabs();LABCTX=G.stables[si].lab;GENCTX=G.stables[si].gen||[];let f,cbv;try{f=breed(m,sire);cbv=labBonus('cond',sire);}finally{LABCTX=null;GENCTX=null;}
     const sex=Math.random()<.5?'H':'M';
     const o=mkHorse({name:genName(sex),sex,speed:f.speed,start:f.start,stamina:f.stamina,dist:f.dist,age:Math.floor(rnd(0,5)),coat:Math.random()<.6?m.coat:sire.coat||m.coat});
-    o.sireName=sire.name;o.damName=m.name;o.anc=f.anc;o.ped={s:{n:sire.name},d:{n:m.name}};if(cbv)o.cb=cbv;
+    o.sireName=sire.name;o.damName=m.name;o.anc=f.anc;o.gA=f.gA;o.gpa=f.gpa;o.F=f.F;o.ped={s:{n:sire.name},d:{n:m.name}};if(cbv)o.cb=cbv;
     o.lot='sel';o.seller=G.stables[si].name;
     o.price=Math.max(3500,Math.round(horseValue(o)*2.4/50)*50);
     pay(si,Math.round(o.price*0.7)-((sire&&sire.sid!==si&&!sire.legend)?Math.min(25000,Math.round(studFee(rating(sire),false))):0));
@@ -1161,7 +1205,7 @@ const STL=Object.fromEntries(STATS);
 /* secuelas: toda lesión o desgaste resta puntos permanentes a un stat (hasta la mitad en una catástrofe) */
 function statLoss(h,fr){
   const k=pick(STATS)[0];const n=Math.max(1,Math.round(h[k]*rnd(fr[0],fr[1])));
-  h[k]=Math.max(20,h[k]-n);h.lost=(h.lost||0)+n;return{k,n};
+  {const b0=h[k];h[k]=Math.max(20,h[k]-n);trnAdd(h,k,h[k]-b0);}h.lost=(h.lost||0)+n;return{k,n};
 }
 const INJ_FR={1:[.03,.06],2:[.06,.12],3:[.12,.25],4:[.25,.5]};
 const lossTxt=it=>it&&it.loss?` · pierde ${it.loss.n} pts de ${STL[it.loss.k]}`:'';
@@ -1278,7 +1322,7 @@ function errReport(e,where){
 }
 function errPanel(e){
   errReport(e,'pantalla '+UI.tab);const r=window.__err||{};
-  const rep='Quarter Horse V35 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
+  const rep='Quarter Horse V36 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
   const m=$('#main');if(!m)return;
   m.innerHTML=`<div class="card"><div class="h">⚠️ Esta pantalla tuvo un problema</div><div class="sub" style="margin:6px 0">Tu partida está a salvo. Puedes volver a la Cuadra o exportar un respaldo. Si se repite, copia el reporte y mándaselo a Claude.</div>
   <textarea readonly style="width:100%;height:110px;font-size:10px;border-radius:8px;padding:6px;box-sizing:border-box">${esc(rep)}</textarea>
@@ -1713,7 +1757,7 @@ function sireCost(s){
 }
 function foalTiers(m,s){
   const p=predict(m,s),pr=basePower(p.stats,p.dist),c=[0,0,0,0],N=300;
-  for(let i=0;i<N;i++){const f=breed(m,s),d=rating(f)-pr;c[d<-6?0:d<0?1:d<6?2:3]++;}
+  for(let i=0;i<N;i++){const f=breed(m,s,true),d=rating(f)-pr;c[d<-6?0:d<0?1:d<6?2:3]++;}
   const r=c.map(x=>Math.round(x*100/N));return r;
 }
 function predictionHTML(){
@@ -1727,16 +1771,20 @@ function predictionHTML(){
   const NT=foalTiers(m,s),nk=nickKnown(m,s);
   let h=`<div class="card"><div class="row"><div class="h">Potro de ${esc(m.name.split(' ')[0])} × ${esc(s.name.split(' ')[0])}</div></div>
     <div class="row" style="margin:6px 0"><span class="badge ${cls}">${lab}</span></div>
-    <div class="kv"><span>Techo genético de este cruce</span><b>${Math.round(p.ceil)}</b></div>
-    <div class="kv"><span>Bono por afinidad</span><b>${p.bonus>=0?'+':''}${p.bonus.toFixed(1)} a cada stat</b></div>
-    <div class="kv"><span>Variación (±)</span><b>${p.sigma.toFixed(1)} pts</b></div>
+    <div class="sub" style="margin:8px 0 4px">🧬 <b>Valor genético estimado (VGE)</b> · lo que cada padre realmente transmite, no lo que corrió</div>
+    <table class="ped" style="font-size:12px;margin-bottom:6px"><tr><td></td><td class="ps"><b>${esc(s.name.split(' ')[0])}</b></td><td class="pm"><b>${esc(m.name.split(' ')[0])}</b></td><td><b>Potro</b></td></tr>
+    ${STATS.map(([k,l])=>`<tr><td>${l}<br><small>h² ${GEN.H2[k].toFixed(2)}</small></td><td class="ps">${Math.round(p.ebv.s[k])}<br><small>${Math.round(s[k])} corre · ${Math.round(p.acc.s[k]*100)}%</small></td><td class="pm">${Math.round(p.ebv.d[k])}<br><small>${Math.round(m[k])} corre · ${Math.round(p.acc.d[k]*100)}%</small></td><td><b>${Math.round(p.statsShown[k])}</b><br><small>± ${p.sd[k].toFixed(0)}</small></td></tr>`).join('')}</table>
+    <div class="sub" style="margin-bottom:6px">El % es la <b>exactitud</b> del VGE: sube si conoces a los padres del caballo y llega a 95% en sementales probados con miles de hijos.</div>
+    <div class="kv"><span>🩸 Consanguinidad (Wright)${p.com.length?`<br><small class="sub">En común: ${p.com.slice(0,3).map(c=>esc(c.n)).join(', ')}</small>`:''}</span><b class="${p.F>=0.0625?'warn':''}">${(p.F*100).toFixed(1)}%${p.F>0?` · −${(GEN.ID*p.F*100).toFixed(1)} pts`:''}</b></div>
+    ${p.F>=0.0625?'<div class="note" style="margin:4px 0">⚠️ Cruza muy cerrada: por encima de 6.25% la depresión por consanguinidad baja al potro y su variación genética.</div>':''}
+    <div class="kv"><span>Variación del potro (±1 desviación)</span><b>${p.sigma.toFixed(1)} pts</b></div>
     <div class="kv"><span>Rating esperado</span><b>${Math.round(fakeR)}</b></div>
     <div class="kv"><span>⏳ Productividad por edad<br><small class="sub">${esc(m.name.split(' ')[0])} ${Math.round(vigor(m)*100)}% · ${esc(s.name.split(' ')[0])} ${Math.round(vigor(s)*100)}%</small></span><b>${Math.round(p.vg*100)}%</b></div>
     <div class="kv"><span>🧬 Afinidad de líneas (nick)</span><b>${nk===null?'sin descubrir':(nk>0?'✔ +':nk<0?'✖ ':'▬ ')+nk}</b></div>
     <div class="sub" style="margin:6px 0 2px">🎲 Lo que puede salir (la genética decide):</div>
     <div class="kv"><span>💥 Excelente</span><b>${NT[3]}%</b></div><div class="kv"><span>👍 Bueno</span><b>${NT[2]}%</b></div><div class="kv"><span>😐 Regular</span><b>${NT[1]}%</b></div><div class="kv"><span>👎 Malo</span><b>${NT[0]}%</b></div>
-    <div class="sub">Padres finos no aseguran un potro fino: cada cruce es una tirada.</div>`;
-  h+=STATS.map(([k,l])=>bar(l+' (±'+p.sigma.toFixed(0)+')',p.statsShown[k])).join('');
+    <div class="sub">Padres finos no aseguran un potro fino: cada potro hereda una mitad al azar de cada padre (muestreo mendeliano).</div>`;
+  h+=STATS.map(([k,l])=>bar(l+' (±'+p.sd[k].toFixed(0)+')',p.statsShown[k])).join('');
   const total=cost+VET_BREED;
   h+=`<div class="kv"><span>Servicio del semental</span><b>${fmt(cost)}</b></div>
     <div class="kv"><span>Servicio veterinario<br><small class="sub">🩺 Veterinario oficial ${VET}</small></span><b>${fmt(VET_BREED)}</b></div>
@@ -2851,7 +2899,7 @@ function genEvent(rep){
   /* eventos instantáneos: solo noticia */
   if(r<0.60&&G.money>20000){const c=Math.round(clamp(G.money*0.03,2500,25000)/50)*50;G.money-=c;rep.news.unshift(`⛈ Una tormenta dañó los techos de los establos: reparaciones −${fmt(c)}`);return;}
   if(r<0.68){const c=Math.round(rnd(1500,6000)/50)*50;G.money+=c;rep.news.unshift(`🎟 Visita de aficionados al rancho: venta de recuerdos y fotos con los caballos, +${fmt(c)}`);return;}
-  if(r<0.76&&run.length){const h=pick(run),k=pick(['speed','start','stamina']);if(h[k]<99){h[k]++;rep.news.unshift(`✨ ${h.name} tuvo una semana de entrenamiento extraordinaria: +1 ${STL[k]||k}`);}return;}
+  if(r<0.76&&run.length){const h=pick(run),k=pick(['speed','start','stamina']);if(h[k]<99){h[k]++;trnAdd(h,k,1);rep.news.unshift(`✨ ${h.name} tuvo una semana de entrenamiento extraordinaria: +1 ${STL[k]||k}`);}return;}
   if(r<0.82&&run.length){const h=pick(run);h.cond=Math.max(10,h.cond-20);rep.news.unshift(`🤒 ${h.name} amaneció con un cólico leve: −20 de condición esta semana`);return;}
   if(r<0.88&&run.length){const h=run.sort((a,b)=>rating(b)-rating(a))[0],c=Math.round(rnd(1000,4000)/50)*50;G.money+=c;rep.news.unshift(`📰 ${h.name} sale en la portada de El Cuartero. Un admirador manda un regalo a la cuadra: +${fmt(c)}`);return;}
 }
@@ -2990,7 +3038,7 @@ function makeFoal0(m){
   const cbv=labBonus('cond',s);
   G.nicks=G.nicks||{};G.nicks[nickKey(m,s)]=f.nick;
   return linkFoal(s,m,mkHorse({name:genName(sex),sex,age:0,speed:f.speed,start:f.start,stamina:f.stamina,dist:f.dist,coat,cb:cbv||undefined,
-    anc:f.anc,br:'me',sireName:s.name,damName:m.name,sireId:s.id,damId:m.id,ped:{s:trim(nodeOf(sireObj),3),d:trim(nodeOf(m),3)}}));
+    anc:f.anc,gA:f.gA,gpa:f.gpa,F:f.F,br:'me',sireName:s.name,damName:m.name,sireId:s.id,damId:m.id,ped:{s:trim(nodeOf(sireObj),3),d:trim(nodeOf(m),3)}}));
 }
 function linkFoal(s,m,f){const st=G.horses.find(x=>x.id===s.id);if(st&&st.book){const e=st.book.find(b=>b.mareId===m.id&&!b.foalId);if(e){e.foal=f.name;e.foalId=f.id;e.sex=f.sex;}}return f;}
 function chronTxt(r,res){
@@ -3304,22 +3352,42 @@ function showReport(rep){
   openSheet(s);
 }
 function formulaSheet(){
-  openSheet(`<h3>Fórmula de la cruza</h3>
-  <p class="sub">Todo se basa en la distancia ideal de cada padre (en yardas, escala logarítmica).</p>
-  <div class="formula">g = |ln(distSemental / distYegua)| / ln 4      (0 = igual, 1 = 110 vs 440)
+  openSheet(`<h3>Fórmula de la cruza (genética real)</h3>
+  <p class="sub">Es el modelo de genética cuantitativa que se usa en la cría de caballos de carrera y ganado: el caballo que ves corriendo es la suma de sus genes <b>más</b> su ambiente (entrenamiento, crianza, suerte). Solo los genes pasan a los hijos.</p>
+  <div class="formula">Fenotipo:  P = μ + A + E
+  μ = ${GEN.MU} (promedio de la población)
 
-Bono   = 5·e^(−((g−0.15)/0.3)²) − 4·máx(0, g−0.55)/0.45
-Sigma  = (5 + 7·g + 0.1·máx(0, prom−70)) · (1 + 0.8·(1−vigor))
+Heredabilidad: h² = σ²A / σ²P
+  Velocidad ${GEN.H2.speed}
+  Arranque ${GEN.H2.start}
+  Resistencia ${GEN.H2.stamina}
 
-Herencia = 40% semental + 40% yegua + 20% línea ancestral
-Regresión = 0.12 + 0.009·máx(0, h−72) + 0.01·máx(0, h−85)
-Stat potro = h + Regresión·(60 − h) + Bono + nick − 12·(1−vigor) + tirada
+Valor genético estimado (VGE)
+ Solo con sus carreras:
+  VGE = μ + h²·(P − μ)
+ Con padres conocidos:
+  VGE = μ + b·(P−μ) + (1−b)·(PP−μ)
+  b = h² / (2 − h²)
+ Semental probado (leyenda):
+  VGE = μ + ${GEN.LEG}·(P − μ)
 
-Tirada genética (todo el potro): 18% descalabro, 6% joya, el resto normal.
-Vigor por edad: 100% hasta 11 años, 88% a 14, 68% a 18, 48% a 22.</div>
-  <p class="sub"><b>Resumen:</b> cruzar padres con distancias parecidas pero no idénticas (g ≈ 0.15) da el mayor bono y poca variación. Cruzar un velocista de 110 con un fondista de 440 da un potro impredecible y con penalización.</p>
-  <p class="sub">En carrera, cada atributo pesa según la distancia: corta = Arranque, larga = Resistencia. Además, el rating se castiga si corres lejos de la distancia ideal.</p>
-  <button class="btn gold" data-act="close">Entendido</button>`);
+Potro
+  A = (A padre + A madre)/2 + MS
+  MS ~ N(0, ½·σ²A·(1 − F̄))
+  E  ~ N(0, σ²P·(1 − h²))
+  P = A + E − ${GEN.ID} por cada 1% de F
+
+Consanguinidad de Wright
+  F = Σ (½)^(n1 + n2 + 1)
+  por cada ancestro común</div>
+  <p class="sub"><b>Qué significa para ti:</b><br>
+  • Un caballo entrenado de más corre mejor de lo que hereda: el entrenamiento <b>no</b> pasa a los hijos.<br>
+  • La <b>regresión a la media</b> es real: hijos de padres excepcionales suelen salir mejores que el promedio, pero peores que sus padres. Generación tras generación, cruzando tus mejores caballos criados en casa, la línea sube.<br>
+  • Por eso un <b>semental probado</b> vale más que uno que solo corrió rápido.<br>
+  • Las <b>cruzas cerradas</b> (ancestros repetidos) suben F, bajan al potro y reducen la variación.<br>
+  • Además siguen aplicando: afinidad de líneas (nick), productividad por edad de los padres, laboratorio genético y líneas compradas.<br>
+  • La distancia ideal se hereda como promedio geométrico de los padres; cruzar distancias opuestas da un potro de distancia impredecible.</p>
+  <button class="btn gold" data-act="close">Cerrar</button>`);
 }
 const TUT=[
  {i:'🏁',t:'Tu meta',b:'Eres dueño de una cuadra en el <b>Hipódromo Sierra Dorada</b>. Compra, cría y corre caballos de cuarto de milla, gana clásicos y logra la <b>Triple Corona</b> (los tres Futurity de la temporada). El tiempo avanza por semanas con el botón <b>Sem ▶</b>; 40 semanas son una temporada.'},
@@ -4314,7 +4382,7 @@ function clickMain(e){
       if(x.cond<0&&h.cond<30-x.cond)break;if(h.inj&&x.id!=='rest')break;
       G.money-=x.cost;h.cond=clamp(h.cond+x.cond,0,100);h.trWeek=G.week;h.progRisk=x.risk;
       const sk=Math.max(0,staffOf('T').sk-50)/100;let txt=[];if(x.D){h.tuneD=x.D;h.tuneWk=G.week;txt.push('afinado a '+x.D+' yd');}
-      for(const [k,[lo,hi]] of Object.entries(x.gain)){let g=Math.round(rnd(lo,hi)*(1-h[k]/115));if(Math.random()<sk)g++;g=Math.max(0,g);if(h[k]>=99)g=0;h[k]=Math.min(99,h[k]+g);if(g)txt.push(`+${g} ${k==='speed'?'velocidad':k==='start'?'salida':'estamina'}`);}
+      for(const [k,[lo,hi]] of Object.entries(x.gain)){let g=Math.round(rnd(lo,hi)*(1-h[k]/115));if(Math.random()<sk)g++;g=Math.max(0,g);if(h[k]>=99)g=0;{const b0=h[k];h[k]=Math.min(99,h[k]+g);trnAdd(h,k,h[k]-b0);}if(g)txt.push(`+${g} ${k==='speed'?'velocidad':k==='start'?'salida':'estamina'}`);}
       if(h.inj&&x.id==='rest')h.inj.wk=Math.max(1,h.inj.wk-1);
       if(x.D>=350&&!h.inj&&!(typeof NOINJ!=='undefined'&&NOINJ)&&Math.random()<0.03){h.inj={t:'mus',wk:Math.round(rnd(2,4)),tx:false,op:false};txt.push('🩹 se lesionó entrenando');}
       save();render();showHorse(id);toast(`${x.ico} ${x.name}: ${txt.length?txt.join(', '):'sin mejoras'}`);break;}
@@ -4355,7 +4423,7 @@ function clickMain(e){
     case 'newgame':setupSheet({fresh:true,name:'Cuadra Los Aztecas'});break;
     case 'week':{misDone('w');const rep=weekReport();render();showReport(rep);break;}
     case 'train':{const h=H(id),k=t.dataset.k;const c=trainCost(h,k);if(G.money<c||h.cond<30)break;
-      const tired=h.cond<45&&Math.random()<0.25;G.money-=c;h.cond-=15;const gain=Math.max(1,Math.round(1+Math.random()*2*(1-h[k]/105)))+(Math.random()<Math.max(0,staffOf('T').sk-50)/100?1:0);h[k]=Math.min(99,h[k]+gain);
+      const tired=h.cond<45&&Math.random()<0.25;G.money-=c;h.cond-=15;const gain=Math.max(1,Math.round(1+Math.random()*2*(1-h[k]/105)))+(Math.random()<Math.max(0,staffOf('T').sk-50)/100?1:0);{const b0=h[k];h[k]=Math.min(99,h[k]+gain);trnAdd(h,k,h[k]-b0);}
       if(tired){const L=statLoss(h,[0.02,0.04]);save();render();showHorse(id);toast(`💢 Exceso de trabajo: −${L.n} ${STL[L.k]}`);break;}
       save();render();showHorse(id);toast(`+${gain} ${STATS.find(s=>s[0]===k)[1]}`);break;}
     case 'rename':{const n=($('#rn').value||'').trim();if(n){H(id).name=n;save();render();showHorse(id);toast('Nombre guardado');}break;}
