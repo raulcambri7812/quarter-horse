@@ -1278,7 +1278,7 @@ function errReport(e,where){
 }
 function errPanel(e){
   errReport(e,'pantalla '+UI.tab);const r=window.__err||{};
-  const rep='Quarter Horse V34 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
+  const rep='Quarter Horse V35 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
   const m=$('#main');if(!m)return;
   m.innerHTML=`<div class="card"><div class="h">⚠️ Esta pantalla tuvo un problema</div><div class="sub" style="margin:6px 0">Tu partida está a salvo. Puedes volver a la Cuadra o exportar un respaldo. Si se repite, copia el reporte y mándaselo a Claude.</div>
   <textarea readonly style="width:100%;height:110px;font-size:10px;border-radius:8px;padding:6px;box-sizing:border-box">${esc(rep)}</textarea>
@@ -3391,11 +3391,12 @@ function setupSheet(init){
 }
 
 /* ============================================================
-   PAREJERAS · carreras no oficiales 1 contra 1 entre dos jugadores (conexión directa, sin servidor propio)
+   PAREJERAS · carreras no oficiales 1 contra 1, dos caballos (conexión directa, sin servidor propio)
+   "Buscar rival": salas públicas con códigos fijos PUBL1…PUBL6; te unes a la primera abierta o creas una.
    ============================================================ */
 const PJ_FX={bic:{inj:1.2,cond:3},est:{inj:1.5,cond:6},ana:{inj:2,cond:10}};
-const PJ_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',PJ_PFX='qhsp-';
-const pjNew=()=>({st:'lobby',role:null,code:'',link:null,peer:null,opp:null,oppSel:null,D:220,sel:{hid:null,drugs:[],bet:0,ready:false,alias:''},msg:'',pending:null,t:0,chat:[],ct:[],draft:''});
+const PJ_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',PJ_PFX='qhsp-',PJ_MAX=2,PJ_PUB=6,PJ_V=2;
+const pjNew=()=>({st:'lobby',role:null,code:'',pub:false,link:null,links:{},peer:null,opp:null,roster:[],me:null,prev:null,D:220,sel:{hid:null,drugs:[],bet:0,ready:false,alias:''},msg:'',pending:null,t:0,chat:[],ct:[],draft:''});
 let PJ=pjNew();
 const pjRec=()=>{G.pj=G.pj||{w:0,l:0,won:0,lost:0,hist:[]};return G.pj;};
 const pjElig=h=>h.status==='race'&&!h.inj&&!h.sus&&!h.listed&&h.age>=8&&h.cond>=40;
@@ -3403,7 +3404,8 @@ const pjDrugCost=ids=>ids.reduce((s,id)=>s+((DRUGS.find(x=>x.id===id)||{}).cost|
 const pjClean=s=>String(s==null?'':s).replace(/[<>&"'`]/g,'').slice(0,24);
 const pjCol=c=>/^#[0-9a-fA-F]{6}$/.test(c)?c:'#888888';
 const pjNum=(v,a,b,d)=>{v=+v;return isFinite(v)?Math.min(b,Math.max(a,v)):d;};
-function pjP(h,D,ids){return peff(h,D)-(h.dopeBoost||0)-(h.medBoost||0)+ids.reduce((s,id)=>s+((DRUGS.find(x=>x.id===id)||{}).boost||0),0);}
+const pjPid=s=>String(s==null?'':s).replace(/[^A-Za-z0-9_-]/g,'').slice(0,64);
+function pjP(h,D,ids){return peff(h,D)-(h.dopeBoost||0)-(h.medBoost||0)-(h.jkB||0)+ids.reduce((s,id)=>s+((DRUGS.find(x=>x.id===id)||{}).boost||0),0);}
 function pjInjP(h,D,ids){
   const sh=h.shoe,worn=!(sh&&sh.wk>0);
   const p=clamp(0.024+(D/440)*0.018+(100-h.cond)/100*0.035+(worn?0.015:0)-(staffOf('T').sk-50)/1500,0.01,0.12)*(h.physioRisk||1)*(h.progRisk||1);
@@ -3420,15 +3422,39 @@ function pjCleanSel(m){
   const o={D:DISTS.includes(+m.D)?+m.D:null,bet:Math.round(pjNum(m.bet,0,1e12,0)),ready:!!m.ready,h:null};
   if(m.h&&typeof m.h==='object'){const x=m.h;
     o.h={n:pjClean(x.n)||'Caballo',coat:COAT_HEX[x.coat]?x.coat:'alazán',sex:x.sex==='H'?'H':'M',sr:pjClean(x.sr)||'—',P:pjNum(x.P,0,200,0),rc:pjNum(x.rc,0.05,0.6,0.3),st:Math.round(pjNum(x.st,0,100,50)),sa:Math.round(pjNum(x.sa,0,100,50)),cd:Math.round(pjNum(x.cd,0,100,50)),dr:!!x.dr};}
+  if(!o.h)o.ready=false;
   return o;
 }
-function pjSend(o){try{if(PJ.link)PJ.link.send(JSON.stringify(o));}catch(e){}}
-const pjKey=s=>JSON.stringify([s.D,s.bet,s.h&&[s.h.n,s.h.P,s.h.cd]]);
-function pjSendSel(){const s=pjMySel();PJ.lastKey=pjKey(s);pjSend(Object.assign({t:'sel'},s));}
+const pjKey=s=>s?JSON.stringify([s.D,s.bet,s.h&&[s.h.n,s.h.P,s.h.cd]]):'';
+/* ---------- envío ---------- */
+const pjRoomLinks=()=>Object.entries(PJ.links).filter(([,l])=>l.st==='room');
+function pjSend(o){
+  if(PJ.role==='host'){if(o&&o.t==='chat')o=Object.assign({},o,{n:G.name});const s=JSON.stringify(o);pjRoomLinks().forEach(([,l])=>l.send(s));}
+  else if(PJ.link)PJ.link.send(JSON.stringify(o));
+}
+function pjSendTo(pid,o){const l=PJ.links[pid];if(l)l.send(JSON.stringify(o));}
+/* jugadores de la sala vistos por el anfitrión (él siempre primero) */
+function pjPlayers(){
+  const L=[{pid:'h',name:G.name,c1:G.colors.c1,c2:G.colors.c2,host:true,sel:pjMySel()}];
+  pjRoomLinks().forEach(([pid,l])=>L.push({pid,name:l.name,c1:l.c1,c2:l.c2,host:false,sel:l.sel||{D:null,bet:0,ready:false,h:null}}));
+  return L;
+}
+/* la lista que muestra la pantalla (tu fila con tus datos locales) */
+function pjRoster(){
+  if(PJ.role==='host')return pjPlayers();
+  return (PJ.roster||[]).map(p=>p.pid===PJ.me?Object.assign({},p,{sel:pjMySel(),me:true}):p);
+}
+function pjBroadcast(){
+  if(PJ.role!=='host')return;
+  const P=pjPlayers();
+  pjRoomLinks().forEach(([pid,l])=>l.send(JSON.stringify({t:'room',D:PJ.D,pub:PJ.pub,code:PJ.code,you:pid,players:P})));
+}
+function pjSendSel(){const s=pjMySel();PJ.lastKey=pjKey(s);if(PJ.role==='host')pjBroadcast();else pjSend(Object.assign({t:'sel'},s));}
 function pjSync(){if(PJ.st!=='room'||PJ.pending||RACE)return;const s=pjMySel();if(pjKey(s)!==PJ.lastKey){PJ.sel.ready=false;pjSendSel();}}
 function pjDestroy(){
-  const l=PJ.link,p=PJ.peer;clearTimeout(PJ.t);PJ=pjNew();
+  const l=PJ.link,ls=PJ.links,p=PJ.peer;clearTimeout(PJ.t);PJ=pjNew();
   try{if(l)l.close();}catch(e){}
+  Object.values(ls||{}).forEach(x=>{try{x.close();}catch(e){}});
   try{if(p)p.destroy();}catch(e){}
 }
 function pjLoadLib(cb){
@@ -3440,38 +3466,60 @@ function pjLoadLib(cb){
     s.onload=()=>{if(window.Peer)cb(true);else next();};s.onerror=next;document.head.appendChild(s);
   })();
 }
-function pjWrap(conn){
-  const my=PJ;PJ.link={send:x=>conn.send(x),close:()=>{try{conn.close();}catch(e){}}};
-  conn.on('data',d=>{try{pjRecv(typeof d==='string'?JSON.parse(d):d);}catch(e){}});
-  conn.on('close',()=>{if(PJ===my)pjLost();});conn.on('error',()=>{if(PJ===my)pjLost();});
-  pjSend({t:'hi',v:1,name:G.name,c1:G.colors.c1,c2:G.colors.c2,info:PJ.role==='host'?{D:PJ.D,bet:PJ.sel.bet}:undefined});
+const pjParse=d=>typeof d==='string'?JSON.parse(d):d;
+/* ---------- conexiones ---------- */
+function pjGuestConn(conn){
+  const my=PJ,L={send:x=>{try{conn.send(x);}catch(e){}},close:()=>{L.dead=1;try{conn.close();}catch(e){}}};
+  PJ.link=L;
+  conn.on('data',d=>{if(PJ!==my||PJ.link!==L)return;try{pjGuestRecv(pjParse(d));}catch(e){}});
+  const lost=()=>{if(L.dead||PJ!==my||PJ.link!==L)return;L.dead=1;if(my.st==='search'&&my.next){my.link=null;my.next();return;}pjLost();};
+  conn.on('close',lost);conn.on('error',lost);
+  L.send(JSON.stringify({t:'hi',v:PJ_V,name:G.name,c1:G.colors.c1,c2:G.colors.c2}));
+}
+function pjHostConn(conn){
+  const my=PJ,pid=pjPid(conn.peer)||('p'+Date.now());
+  const L={send:x=>{try{conn.send(x);}catch(e){}},close:()=>{L.dead=1;try{conn.close();}catch(e){}},st:'new',name:'Jugador',c1:'#888888',c2:'#888888',sel:null};
+  if(Object.keys(PJ.links).length>=PJ_MAX-1||PJ.links[pid]){L.send(JSON.stringify({t:'full'}));setTimeout(()=>L.close(),400);return;}
+  PJ.links[pid]=L;
+  conn.on('data',d=>{if(PJ!==my||PJ.links[pid]!==L)return;try{pjHostRecv(pjParse(d),pid,L);}catch(e){}});
+  const gone=()=>{if(PJ!==my||PJ.links[pid]!==L)return;L.dead=1;delete PJ.links[pid];pjGone(pid,L);};
+  conn.on('close',gone);conn.on('error',gone);
+}
+function pjGone(pid,L){
+  if(PJ.pending&&PJ.pending.need.includes(pid))pjCancel(L.name+' se desconectó. Carrera cancelada.');
+  if(L.st==='room'){toast('🚪 '+L.name+' salió de la sala');pjBroadcast();}
+  pjRefresh(true);
 }
 function pjLost(){
   const was=PJ.st;if(was==='lobby')return;
-  if(PJ.role==='host'&&was==='wait'&&PJ.opp){PJ.opp=null;PJ.link=null;PJ.msg='';if(UI.tab==='parejeras')render();return;}
   const racing=RACE&&RACE.pj&&!RACE.done;
-  pjDestroy();PJ.msg=was==='room'?'Tu rival se desconectó.':was==='preview'?'La sala se cerró.':'No se pudo conectar.';
-  if(!racing&&UI.tab==='parejeras')render();else if(was==='room')toast('Tu rival se desconectó');
+  pjDestroy();PJ.msg=was==='room'?'Se cerró la sala (el anfitrión salió o se cortó la conexión).':was==='preview'?'La sala se cerró.':'No se pudo conectar.';
+  if(!racing&&UI.tab==='parejeras')render();else if(was==='room')toast('Se cerró la sala de parejeras');
 }
-function pjHost(){
+function pjHost(opt){
+  opt=opt||{};
   if(PJ.st!=='lobby')return;
   if(PJ.sel.bet>G.money){toast('La apuesta de la sala es mayor que tu dinero');return;}
   const keep={D:PJ.D,bet:PJ.sel.bet};
-  PJ=pjNew();PJ.D=keep.D;PJ.sel.bet=keep.bet;PJ.st='wait';PJ.role='host';PJ.msg='Preparando sala…';render();
+  PJ=pjNew();PJ.D=keep.D;PJ.sel.bet=keep.bet;PJ.st='wait';PJ.role='host';PJ.pub=!!opt.code;PJ.msg=opt.code?'Abriendo sala pública…':'Preparando sala…';render();
   const my=PJ;
   pjLoadLib(ok=>{
     if(PJ!==my)return;
     if(!ok){pjDestroy();PJ.msg='No se pudo cargar la conexión. Revisa tu internet.';render();return;}
     let tries=0;
-    const open=()=>{
-      let code='';for(let i=0;i<5;i++)code+=PJ_CHARS[Math.floor(Math.random()*PJ_CHARS.length)];
+    const open=fixed=>{
+      let code=fixed||'';if(!code)for(let i=0;i<5;i++)code+=PJ_CHARS[Math.floor(Math.random()*PJ_CHARS.length)];
       let peer;try{peer=new window.Peer(PJ_PFX+code);}catch(e){pjDestroy();PJ.msg='No se pudo crear la sala.';render();return;}
       my.peer=peer;
-      peer.on('open',()=>{if(PJ!==my)return;my.code=code;my.msg='';render();qCopy(pjInvite(code),'📋 Invitación copiada: pégala en WhatsApp y vuelve');});
-      peer.on('connection',c=>{if(PJ!==my)return;if(my.link){try{c.close();}catch(e){}return;}c.on('open',()=>{if(PJ===my)pjWrap(c);});});
-      peer.on('error',e=>{if(PJ!==my)return;if(e&&e.type==='unavailable-id'&&tries++<4){try{peer.destroy();}catch(x){}open();return;}if(my.st==='wait'&&!my.code){const ty=e&&e.type?e.type:'desconocido';pjDestroy();PJ.msg='No se pudo crear la sala (error: '+ty+'). Si abriste el juego dentro de Claude, ábrelo desde el enlace de Netlify o instala el APK; si ya lo hiciste, revisa tu internet y vuelve a intentar.';render();}});
+      peer.on('open',()=>{if(PJ!==my)return;my.code=code;my.st='room';my.msg='';pjSendSel();render();
+        if(my.pub)toast('🌐 Sala pública abierta: espera a que otros jugadores te encuentren');else qCopy(pjInvite(code),'📋 Invitación copiada: pégala en WhatsApp y vuelve');});
+      peer.on('connection',c=>{if(PJ!==my)return;c.on('open',()=>{if(PJ===my)pjHostConn(c);});});
+      peer.on('error',e=>{if(PJ!==my)return;const ty=e&&e.type?e.type:'desconocido';
+        if(ty==='unavailable-id'&&tries++<4){try{peer.destroy();}catch(x){}if(my.pub){my.pub=false;toast('La sala pública se ocupó: se creó una sala privada');}open();return;}
+        if(ty==='peer-unavailable')return;
+        if(!my.code){pjDestroy();PJ.msg='No se pudo crear la sala (error: '+ty+'). Si abriste el juego dentro de Claude, ábrelo desde el enlace de Netlify o instala el APK; si ya lo hiciste, revisa tu internet y vuelve a intentar.';render();}});
       peer.on('disconnected',()=>{try{peer.reconnect();}catch(e){}});
-    };open();
+    };open(opt.code);
   });
 }
 function pjExtract(t){
@@ -3492,55 +3540,124 @@ function pjJoin(code){
     let peer;try{peer=new window.Peer();}catch(e){pjDestroy();PJ.msg='No se pudo conectar.';render();return;}
     my.peer=peer;
     my.t=setTimeout(()=>{if(PJ===my&&my.st==='join'){pjDestroy();PJ.msg='No se encontró la sala '+code+'. Revisa el código.';render();}},15000);
-    peer.on('open',()=>{if(PJ!==my)return;const c=peer.connect(PJ_PFX+code,{reliable:true});c.on('open',()=>{if(PJ===my)pjWrap(c);});c.on('error',()=>{if(PJ===my)pjLost();});});
-    peer.on('error',e=>{if(PJ!==my)return;pjDestroy();PJ.msg=e&&e.type==='peer-unavailable'?'No se encontró la sala '+code+'. Revisa el código.':'No se pudo conectar (error: '+(e&&e.type?e.type:'desconocido')+'). Revisa tu internet.';render();});
+    peer.on('open',()=>{if(PJ!==my)return;const c=peer.connect(PJ_PFX+code,{reliable:true});c.on('open',()=>{if(PJ===my)pjGuestConn(c);});});
+    peer.on('error',e=>{if(PJ!==my)return;if(my.st==='room'||my.st==='preview'){if(e&&e.type==='network')return;}pjDestroy();PJ.msg=e&&e.type==='peer-unavailable'?'No se encontró la sala '+code+'. Revisa el código.':'No se pudo conectar (error: '+(e&&e.type?e.type:'desconocido')+'). Revisa tu internet.';render();});
+    peer.on('disconnected',()=>{try{peer.reconnect();}catch(e){}});
   });
 }
-function pjRecv(m){
+/* Buscar rival: revisa las salas públicas PUBL1…PUBL6; entra a la primera abierta con lugar, o abre una libre */
+function pjSearch(){
+  if(PJ.st!=='lobby')return;
+  if(PJ.sel.bet>G.money){toast('La apuesta es mayor que tu dinero');return;}
+  const keep={D:PJ.D,bet:PJ.sel.bet};
+  PJ=pjNew();PJ.D=keep.D;PJ.sel.bet=keep.bet;PJ.st='search';PJ.role='guest';PJ.msg='Buscando salas públicas…';render();
+  const my=PJ;
+  pjLoadLib(ok=>{
+    if(PJ!==my)return;
+    if(!ok){pjDestroy();PJ.msg='No se pudo cargar la conexión. Revisa tu internet.';render();return;}
+    let peer;try{peer=new window.Peer();}catch(e){pjDestroy();PJ.msg='No se pudo buscar rival.';render();return;}
+    my.peer=peer;my.k=0;my.free=0;
+    const next=()=>{
+      if(PJ!==my||my.st!=='search')return;
+      clearTimeout(my.t);if(my.link){my.link.close();my.link=null;}
+      my.k++;
+      if(my.k>PJ_PUB){
+        const free=my.free;try{peer.destroy();}catch(e){}
+        PJ=pjNew();PJ.D=keep.D;PJ.sel.bet=keep.bet;
+        if(free)pjHost({code:'PUBL'+free});else{PJ.msg='Ahorita todas las salas públicas están ocupadas corriendo. Intenta en un momento o crea una sala privada.';render();}
+        return;}
+      my.msg='Buscando rival… ('+my.k+'/'+PJ_PUB+')';if(UI.tab==='parejeras')render();
+      const k=my.k,c=peer.connect(PJ_PFX+'PUBL'+k,{reliable:true});my.probe=k;
+      c.on('open',()=>{if(PJ===my&&my.st==='search'&&my.probe===k){my.code='PUBL'+k;pjGuestConn(c);}});
+      my.t=setTimeout(()=>{if(PJ===my&&my.st==='search'&&my.probe===k){try{c.close();}catch(e){}next();}},8000);
+    };
+    my.next=next;
+    peer.on('open',()=>{if(PJ===my)next();});
+    peer.on('error',e=>{if(PJ!==my)return;const ty=e&&e.type?e.type:'desconocido';
+      if(my.st==='search'){if(ty==='peer-unavailable'){if(!my.free)my.free=my.probe;next();return;}pjDestroy();PJ.msg='No se pudo buscar rival (error: '+ty+'). Revisa tu internet.';render();return;}
+      if(ty==='network'||ty==='peer-unavailable')return;});
+    peer.on('disconnected',()=>{try{peer.reconnect();}catch(e){}});
+  });
+}
+/* ---------- mensajes que recibe el anfitrión ---------- */
+function pjHostRecv(m,pid,L){
   if(!m||typeof m!=='object')return;
   if(m.t==='hi'){
+    if(L.st!=='new')return;
+    if(m.v!==PJ_V){L.send(JSON.stringify({t:'old'}));setTimeout(()=>{L.close();delete PJ.links[pid];},400);toast('Un jugador con otra versión del juego intentó entrar');return;}
+    L.name=pjClean(m.name)||'Jugador';L.c1=pjCol(m.c1);L.c2=pjCol(m.c2);L.st='preview';
+    const P=pjPlayers();
+    L.send(JSON.stringify({t:'hi',v:PJ_V,name:G.name,c1:G.colors.c1,c2:G.colors.c2,info:{D:PJ.D,bet:PJ.sel.bet,n:P.length,max:PJ_MAX,names:P.map(p=>p.name),pub:PJ.pub}}));
+    if(UI.tab==='parejeras')pjRefresh(true);else toast('🔎 '+L.name+' está viendo tu sala');
+    return;
+  }
+  if(m.t==='enter'){
+    if(L.st!=='preview')return;
+    if(pjPlayers().length>=PJ_MAX){L.send(JSON.stringify({t:'full'}));return;}
+    L.st='room';L.sel=null;pjBroadcast();
+    if(UI.tab==='parejeras')pjRefresh(true);
+    toast('🤝 '+L.name+' entró a la parejera');
+    return;
+  }
+  if(L.st!=='room')return;
+  if(m.t==='sel'){
+    const s=pjCleanSel(m);if(!s)return;
+    const prev=L.sel;L.sel=s;
+    if(prev&&pjKey(prev)!==pjKey(s)&&PJ.sel.ready&&!PJ.pending){PJ.sel.ready=false;PJ.lastKey=pjKey(pjMySel());}
+    pjBroadcast();pjRefresh();pjTryGo();return;
+  }
+  if(m.t==='chat'){
+    const text=chatClean(m.m);if(!text)return;
+    chatGot('pjc',PJ,{m:text,n:L.name},()=>UI.tab==='parejeras'&&PJ.st==='room');
+    const s=JSON.stringify({t:'chat',m:text,n:L.name});pjRoomLinks().forEach(([p,l])=>{if(p!==pid)l.send(s);});return;
+  }
+  if(m.t==='ack'){
+    const P=PJ.pending;if(!P||P.go.id!==m.id||!P.need.includes(pid))return;
+    P.dr[pid]=Array.isArray(m.dr)?m.dr.filter(x=>PJ_FX[x]):[];P.need=P.need.filter(x=>x!==pid);
+    if(!P.need.length){clearTimeout(PJ.t);PJ.pending=null;const st={t:'start',id:P.go.id,dr:P.dr};P.go.ents.forEach(e=>{if(e.pid!=='h')pjSendTo(e.pid,st);});pjStart(P.go,'h',P.dr);}
+    return;
+  }
+  if(m.t==='abort'){const P=PJ.pending;if(P&&P.go.id===m.id)pjCancel(L.name+': '+(pjClean(m.m)||'canceló'));return;}
+}
+/* ---------- mensajes que recibe el invitado ---------- */
+function pjGuestRecv(m){
+  if(!m||typeof m!=='object')return;
+  if(m.t==='full'){if(PJ.st==='search'&&PJ.next){PJ.next();return;}pjDestroy();PJ.msg='Esa sala ya tiene a sus dos caballos. Busca otro rival.';render();return;}
+  if(m.t==='old'||(m.t==='hi'&&m.v!==PJ_V)){if(PJ.st==='search'&&PJ.next){PJ.next();return;}pjDestroy();PJ.msg='Tu juego y el del anfitrión son de versiones distintas. Actualicen la app (cierren y vuelvan a abrirla con internet).';render();return;}
+  if(m.t==='hi'){
     if(PJ.opp)return;
-    PJ.opp={name:pjClean(m.name)||'Rival',c1:pjCol(m.c1),c2:pjCol(m.c2)};clearTimeout(PJ.t);PJ.msg='';
-    if(PJ.role==='guest'){
-      const i=m.info||{};PJ.prev={D:DISTS.includes(+i.D)?+i.D:220,bet:Math.round(pjNum(i.bet,0,1e12,0))};PJ.st='preview';render();
-    }else{
-      if(UI.tab==='parejeras')render();else toast('🔎 '+PJ.opp.name+' está viendo tu sala');
-    }
+    const i=m.info||{};
+    PJ.opp={name:pjClean(m.name)||'Anfitrión',c1:pjCol(m.c1),c2:pjCol(m.c2)};clearTimeout(PJ.t);PJ.msg='';
+    PJ.prev={D:DISTS.includes(+i.D)?+i.D:220,bet:Math.round(pjNum(i.bet,0,1e12,0)),n:Math.round(pjNum(i.n,1,PJ_MAX,1)),names:(Array.isArray(i.names)?i.names:[]).slice(0,PJ_MAX).map(pjClean),pub:!!i.pub};
+    if(PJ.st==='search'&&PJ.prev.n>=PJ_MAX){PJ.opp=null;PJ.next();return;}
+    PJ.st='preview';PJ.next=null;render();
     return;
   }
   if(!PJ.opp)return;
-  if(m.t==='enter'){
-    if(PJ.role!=='host'||PJ.st!=='wait')return;
-    PJ.st='room';pjSend({t:'cfg',D:PJ.D});pjSendSel();
-    if(UI.tab==='parejeras')render();else toast('🤝 '+PJ.opp.name+' entró a la parejera');
-    return;
-  }
-  if(m.t==='cfg'){
-    if(PJ.role!=='guest'||!DISTS.includes(+m.D))return;
-    if(PJ.D!==+m.D){PJ.D=+m.D;PJ.sel.ready=false;pjSendSel();}
-    pjRefresh(true);return;
-  }
-  if(m.t==='sel'){
-    const s=pjCleanSel(m);if(!s)return;
-    const prev=PJ.oppSel,key=o=>o?JSON.stringify([o.bet,o.h&&[o.h.n,o.h.P,o.h.cd],o.D]):'';
-    PJ.oppSel=s;
-    if(prev&&key(prev)!==key(s)&&PJ.sel.ready){PJ.sel.ready=false;pjSendSel();}
-    pjRefresh();
-    if(PJ.role==='host')pjTryGo();
-    return;
+  if(m.t==='room'){
+    if(PJ.st!=='room')return;
+    const pl=(Array.isArray(m.players)?m.players:[]).slice(0,PJ_MAX).map(p=>({pid:pjPid(p&&p.pid),name:pjClean(p&&p.name)||'Jugador',c1:pjCol(p&&p.c1),c2:pjCol(p&&p.c2),host:!!(p&&p.host),sel:pjCleanSel(p&&p.sel)||{D:null,bet:0,ready:false,h:null}}));
+    PJ.me=pjPid(m.you);PJ.pub=!!m.pub;
+    let reset=false;
+    if(DISTS.includes(+m.D)&&+m.D!==PJ.D){PJ.D=+m.D;reset=true;}
+    const old={};(PJ.roster||[]).forEach(p=>{old[p.pid]=pjKey(p.sel);});
+    pl.forEach(p=>{if(p.pid!==PJ.me&&old[p.pid]!=null&&old[p.pid]!==pjKey(p.sel))reset=true;});
+    PJ.roster=pl;
+    if(reset&&PJ.sel.ready&&!PJ.pending){PJ.sel.ready=false;pjSendSel();}
+    else if(reset)pjSendSel();
+    pjRefresh(reset);return;
   }
   if(m.t==='chat'){chatGot('pjc',PJ,m,()=>UI.tab==='parejeras'&&PJ.st==='room');return;}
   if(m.t==='go'){pjOnGo(m);return;}
-  if(m.t==='ack'){
-    if(PJ.role!=='host')return;
-    const g=(PJ.pending&&PJ.pending.id===m.id)?PJ.pending:(PJ.late&&PJ.late.id===m.id)?PJ.late:null;
-    if(!g)return;
-    PJ.pending=null;PJ.late=null;clearTimeout(PJ.t);
-    g.ents[1].dr=Array.isArray(m.dr)?m.dr.filter(x=>PJ_FX[x]):[];
-    pjStart(g,0);return;}
-  if(m.t==='abort'){
-    if((PJ.pending&&PJ.pending.id===m.id)||(PJ.late&&PJ.late.id===m.id)){PJ.pending=null;PJ.late=null;clearTimeout(PJ.t);}
-    PJ.sel.ready=false;pjSendSel();PJ.msg=pjClean(m.m)||'La carrera se canceló.';pjRefresh(true);return;
+  if(m.t==='start'){
+    const g=PJ.pending;if(!g||g.id!==m.id)return;
+    clearTimeout(PJ.t);PJ.pending=null;
+    const dr={};if(m.dr&&typeof m.dr==='object')Object.keys(m.dr).slice(0,PJ_MAX).forEach(k=>{dr[pjPid(k)]=Array.isArray(m.dr[k])?m.dr[k].filter(x=>PJ_FX[x]):[];});
+    pjStart(g,PJ.me,dr);return;
+  }
+  if(m.t==='cancel'){
+    if(PJ.pending&&PJ.pending.id===m.id){PJ.pending=null;clearTimeout(PJ.t);}
+    PJ.sel.ready=false;PJ.msg=pjClean(m.m)||'La carrera se canceló.';pjSendSel();pjRefresh(true);return;
   }
 }
 function pjValidMine(){
@@ -3549,71 +3666,88 @@ function pjValidMine(){
   if(s.bet<0||s.bet+pjDrugCost(s.drugs)>G.money)return 'No te alcanza el dinero para esa apuesta y las sustancias.';
   return '';
 }
+const Tfn=D=>Math.log(D/110)/Math.log(4);
+/* el anfitrión arranca cuando todos (mínimo 2) están listos */
 function pjTryGo(){
   if(PJ.role!=='host'||PJ.st!=='room'||PJ.pending||RACE)return;
-  const a=PJ.sel,b=PJ.oppSel;
-  if(!a.ready||!b||!b.ready||!b.h||b.D!==PJ.D)return;
-  const bad=pjValidMine();if(bad){a.ready=false;PJ.msg=bad;pjSendSel();pjRefresh(true);return;}
-  const me=pjMySel(),D=PJ.D;if(!me.h)return;
-  const mk=(x,name,c1,c2)=>{
+  const P=pjPlayers();if(P.length<2)return;
+  if(!P.every(p=>p.sel&&p.sel.ready&&p.sel.h&&p.sel.D===PJ.D))return;
+  const bad=pjValidMine();if(bad){PJ.sel.ready=false;PJ.msg=bad;pjSendSel();pjRefresh(true);return;}
+  const D=PJ.D;
+  const mk=x=>{
     const T=BASE_T[D]*(1.055-0.11*x.P/100)*(1+clamp(randn(),-2,2)*0.008)+x.rc;
     const g=clamp(1-0.18*(x.st-50)/50-0.18*Tfn(D)*(50-x.sa)/50,0.75,1.25);
-    return{n:x.n,coat:x.coat,sex:x.sex,own:name,c1,c2,T:+T.toFixed(3),rc:x.rc,g:+g.toFixed(4),ph:+(Math.random()*6).toFixed(3)};
+    return{n:x.n,coat:x.coat,sex:x.sex,T:+T.toFixed(3),rc:x.rc,g:+g.toFixed(4),ph:+(Math.random()*6).toFixed(3)};
   };
-  const lanes=Math.random()<0.5?[0,1]:[1,0];
-  const e0=Object.assign(mk(me.h,G.name,G.colors.c1,G.colors.c2),{lane:lanes[0],dr:a.drugs.slice()});
-  const e1=Object.assign(mk(b.h,PJ.opp.name,PJ.opp.c1,PJ.opp.c2),{lane:lanes[1],dr:[]});
-  const go={t:'go',id:Date.now()+'-'+Math.floor(Math.random()*1e6),D,ents:[e0,e1],bets:{h:a.bet,g:b.bet}};
-  PJ.pending=go;pjSend(go);
-  clearTimeout(PJ.t);PJ.t=setTimeout(()=>{if(PJ.pending===go){PJ.pending=null;PJ.late=go;a.ready=false;PJ.msg='Tu rival no respondió. Intenta de nuevo.';pjSendSel();pjRefresh(true);}},15000);
+  const lanes=P.map((_,i)=>i).sort(()=>Math.random()-0.5);
+  const ents=P.map((p,i)=>Object.assign(mk(p.sel.h),{pid:p.pid,own:p.name,c1:p.c1,c2:p.c2,lane:lanes[i]}));
+  const bets={};P.forEach(p=>{bets[p.pid]=p.sel.bet;});
+  const go={t:'go',id:Date.now()+'-'+Math.floor(Math.random()*1e6),D,ents,bets};
+  PJ.pending={go,need:P.filter(p=>p.pid!=='h').map(p=>p.pid),dr:{h:PJ.sel.drugs.slice()}};
+  const s=JSON.stringify(go);PJ.pending.need.forEach(pid=>{const l=PJ.links[pid];if(l)l.send(s);});
+  clearTimeout(PJ.t);PJ.t=setTimeout(()=>{const Pd=PJ.pending;if(Pd&&Pd.go===go){const who=Pd.need.map(pid=>(PJ.links[pid]||{}).name||'Un jugador').join(', ');pjCancel(who+' no respondió. Intenten de nuevo.');}},12000);
+  pjRefresh();
 }
-const Tfn=D=>Math.log(D/110)/Math.log(4);
+function pjCancel(msg){
+  const P=PJ.pending;PJ.pending=null;clearTimeout(PJ.t);
+  if(P){const s=JSON.stringify({t:'cancel',id:P.go.id,m:msg});P.go.ents.forEach(e=>{if(e.pid!=='h'){const l=PJ.links[e.pid];if(l)l.send(s);}});}
+  PJ.sel.ready=false;PJ.msg=msg;pjSendSel();pjRefresh(true);
+}
+/* el invitado revisa la carrera propuesta y confirma (todavía no se cobra nada) */
 function pjOnGo(m){
-  if(PJ.role!=='guest'||!PJ.opp||!PJ.oppSel)return;
+  if(PJ.role!=='guest'||PJ.st!=='room'||!PJ.opp)return;
   const abort=t=>{pjSend({t:'abort',id:m.id,m:t});};
-  if(RACE){abort('Tu rival está en otra carrera.');return;}
+  if(RACE){abort('está en otra carrera');return;}
   const D=+m.D;
-  if(!DISTS.includes(D)||D!==PJ.D||!Array.isArray(m.ents)||m.ents.length!==2||!m.bets){abort('Datos inválidos.');return;}
-  if(!PJ.sel.ready||!PJ.oppSel.ready){abort('Cambió la configuración.');return;}
-  if(+m.bets.g!==PJ.sel.bet||+m.bets.h!==PJ.oppSel.bet){abort('Las apuestas no coinciden.');return;}
-  const bad=pjValidMine();if(bad){abort(bad);return;}
+  if(!DISTS.includes(D)||D!==PJ.D||!Array.isArray(m.ents)||m.ents.length<2||m.ents.length>PJ_MAX||!m.bets||typeof m.bets!=='object'){abort('datos inválidos');return;}
+  if(!PJ.sel.ready){abort('cambió su configuración');return;}
+  const bad=pjValidMine();if(bad){abort('no le alcanza el dinero o su caballo no está apto');return;}
   const mine=pjMySel();
-  const ents=m.ents.map(e=>({n:pjClean(e.n)||'Caballo',coat:COAT_HEX[e.coat]?e.coat:'alazán',sex:e.sex==='H'?'H':'M',own:pjClean(e.own),c1:pjCol(e.c1),c2:pjCol(e.c2),T:pjNum(e.T,3,60,20),rc:pjNum(e.rc,0.05,0.6,0.3),g:pjNum(e.g,0.75,1.25,1),ph:pjNum(e.ph,0,7,0),lane:+e.lane===1?1:0,dr:Array.isArray(e.dr)?e.dr.filter(x=>PJ_FX[x]):[]}));
-  if(ents[0].lane===ents[1].lane||!mine.h||ents[1].n!==mine.h.n){abort('Datos inválidos.');return;}
-  pjSend({t:'ack',id:m.id,dr:PJ.sel.drugs.filter(x=>PJ_FX[x])});
-  pjStart({D,ents,bets:{h:+m.bets.h,g:+m.bets.g}},1);
+  const ents=m.ents.map(e=>({pid:pjPid(e.pid),n:pjClean(e.n)||'Caballo',coat:COAT_HEX[e.coat]?e.coat:'alazán',sex:e.sex==='H'?'H':'M',own:pjClean(e.own),c1:pjCol(e.c1),c2:pjCol(e.c2),T:pjNum(e.T,3,60,20),rc:pjNum(e.rc,0.05,0.6,0.3),g:pjNum(e.g,0.75,1.25,1),ph:pjNum(e.ph,0,7,0),lane:Math.round(pjNum(e.lane,0,PJ_MAX-1,0))}));
+  const me=ents.find(e=>e.pid===PJ.me);
+  if(!me||!mine.h||me.n!==mine.h.n||new Set(ents.map(e=>e.lane)).size!==ents.length||new Set(ents.map(e=>e.pid)).size!==ents.length){abort('datos inválidos');return;}
+  const bets={};ents.forEach(e=>{bets[e.pid]=Math.round(pjNum(m.bets[e.pid],0,1e12,0));});
+  if(bets[PJ.me]!==PJ.sel.bet){abort('las apuestas no coinciden');return;}
+  const go={id:String(m.id).slice(0,40),D,ents,bets};
+  PJ.pending=go;
+  pjSend({t:'ack',id:go.id,dr:PJ.sel.drugs.filter(x=>PJ_FX[x])});
+  clearTimeout(PJ.t);PJ.t=setTimeout(()=>{if(PJ.pending===go){PJ.pending=null;PJ.sel.ready=false;PJ.msg='La carrera no arrancó. Intenten de nuevo.';pjSendSel();pjRefresh(true);}},20000);
+  pjRefresh();
 }
-/* Liquida y arranca la animación. mi=0 anfitrión, 1 invitado. El resultado ya está decidido por los tiempos. */
-function pjStart(go,mi){
-  const D=go.D,me=go.ents[mi],op=go.ents[1-mi];
-  const h=H(PJ.sel.hid);if(!h){return;}
-  const drugs=PJ.sel.drugs.slice(),bet=mi===0?go.bets.h:go.bets.g,obet=mi===0?go.bets.g:go.bets.h;
-  const win=me.T<op.T||(me.T===op.T&&mi===0);
+/* Liquida y arranca la animación. El resultado ya está decidido por los tiempos. El ganador se lleva las apuestas de todos. */
+function pjStart(go,me,drMap){
+  const D=go.D,mine=go.ents.find(e=>e.pid===me);
+  const h=H(PJ.sel.hid);if(!h||!mine)return;
+  const order=[...go.ents].sort((a,b)=>a.T-b.T||a.lane-b.lane),place=order.indexOf(mine)+1,win=place===1;
+  const drugs=PJ.sel.drugs.slice(),bet=go.bets[me]||0;
+  const pot=Object.entries(go.bets).filter(([p])=>p!==me).reduce((s,[,b])=>s+(+b||0),0);
   const dcost=pjDrugCost(drugs);
-  G.money-=dcost;G.money+=win?obet:-bet;
+  G.money-=dcost;G.money+=win?pot:-bet;
   const cl=Math.round(20+D/30+drugs.reduce((s,id)=>s+PJ_FX[id].cond,0));
   h.cond=clamp(h.cond-cl,0,100);
   const mult=drugs.reduce((mm,id)=>mm*PJ_FX[id].inj,1),old=h.progRisk||1;
   h.progRisk=old*mult;const it=rollInjury(h,D);h.physioRisk=1;h.progRisk=1;
-  const R=pjRec();if(win){R.w++;R.won+=obet;}else{R.l++;R.lost+=bet;}
-  R.hist.unshift({w:G.week,opp:op.own,horse:h.name+(me.n!==h.name?' («'+me.n+'»)':''),rival:op.n,D,bet:win?obet:-bet,win});R.hist=R.hist.slice(0,15);
+  const R=pjRec();if(win){R.w++;R.won+=pot;}else{R.l++;R.lost+=bet;}
+  const others=go.ents.filter(e=>e.pid!==me);
+  R.hist.unshift({w:G.week,opp:others.map(e=>e.own).slice(0,3).join(', ')+(others.length>3?'…':''),horse:h.name+(mine.n!==h.name?' («'+mine.n+'»)':''),rival:win?(others.length>1?others.length+' rivales':others[0].n):order[0].n,D,bet:win?pot:-bet,win,pl:place,n:go.ents.length});R.hist=R.hist.slice(0,15);
   save();
-  const out={win,dcost,bet,obet,cl,it,drugs,mi,odr:op.dr};
-  PJ.sel.ready=false;if(PJ.oppSel)PJ.oppSel.ready=false;
+  const out={win,dcost,bet,pot,cl,it,drugs,place,n:go.ents.length};
+  PJ.sel.ready=false;
   if(!pjElig(h))PJ.sel.hid=null;
   pjSendSel();
-  pjAnim(go,mi,out);
+  pjAnim(go,me,out,drMap||{});
 }
-function pjAnim(go,mi,out){
+function pjAnim(go,me,out,drMap){
   const D=go.D;
-  const ents=go.ents.map((e,i)=>({h:{name:e.n,coat:e.coat,sex:e.sex},you:i===mi,lane:e.lane,c1:e.c1,c2:e.c2,stable:e.own,T:e.T,react:e.rc,g:e.g,phase:e.ph,dope:null,pjdr:e.dr})).sort((a,b)=>a.lane-b.lane);
-  RACE={r:{name:'Parejera',D,purse:0,tier:'pj'},h:null,ents,done:false,skip:false,tr:null,start:0,snd:{},dope:null,pj:{out,go,mi}};
+  const ents=go.ents.map(e=>({h:{name:e.n,coat:e.coat,sex:e.sex},you:e.pid===me,lane:e.lane,c1:e.c1,c2:e.c2,stable:e.own,T:e.T,react:e.rc,g:e.g,phase:e.ph,dope:null,pjdr:drMap[e.pid]||[]})).sort((a,b)=>a.lane-b.lane);
+  RACE={r:{name:'Parejera',D,purse:0,tier:'pj'},h:null,ents,done:false,skip:false,tr:null,start:0,snd:{},dope:null,pj:{out,go,me}};
   audioInit();crowdStart();
   $('#rMute').textContent=G.mute?'🔇':'🔊';
   closeSheet();
   $('#race').classList.remove('hidden');
   $('#rTitle').textContent='🤝 Parejera · '+D+' yd';
-  $('#rSub').textContent='Carrera no oficial · Apuesta '+fmt(out.bet)+' vs '+fmt(out.obet);
+  const pot=Object.values(go.bets).reduce((s,b)=>s+(+b||0),0);
+  $('#rSub').textContent='Carrera no oficial · Mano a mano · En juego '+fmt(pot);
   $('#rRes').innerHTML='';$('#rSkip').style.display='';$('#rClock').textContent='0.00';$('#rCall').innerHTML='';camBtn();
   applyTZ();sizeRace();
   RACE.start=performance.now();
@@ -3621,40 +3755,44 @@ function pjAnim(go,mi,out){
 }
 function pjFinish(){
   if(!RACE||RACE.done)return;RACE.done=true;
-  const {out,go,mi}=RACE.pj,D=go.D;
-  const res=[...RACE.ents].sort((a,b)=>a.T-b.T);
+  const {out,go}=RACE.pj;
+  const res=[...RACE.ents].sort((a,b)=>a.T-b.T||a.lane-b.lane);
   crowdStop();
   if(out.win)snd(()=>{[523,659,784,1047].forEach((f,i)=>tone(f,0.35,0.2,'triangle',i*0.14));});
   $('#rBig').textContent='';$('#rSkip').style.display='none';
   drawRace(1e9);
-  const net=out.win?out.obet:-out.bet,lead=res[0].T;
+  const net=out.win?out.pot:-out.bet,lead=res[0].T;
   const names=ids=>ids.map(id=>(DRUGS.find(x=>x.id===id)||{name:id}).name.replace(' prohibido','')).join(', ');
-  const ordn=['1º','2º'];
-  RACE.ents.forEach(e=>{if(!e.you)RACE.oppDr=e.pjdr;});
-  const odr=RACE.oppDr||[];
+  const rivals=RACE.ents.filter(e=>!e.you);
   RACE.pj.shown=true;
   $('#rRes').innerHTML=`<div class="res"><div class="row"><h3>${out.win?'🏆 ¡Ganaste la parejera!':'Perdiste la parejera'}</h3><span class="sp"></span><b style="color:${net>=0?'#1c5a35':'#8c261b'}">${net>=0?'+':''}${fmt(net)}</b></div>
-    <div class="sub" style="margin:4px 0">Apuestas: tú ${fmt(out.bet)} · rival ${fmt(out.obet)}. ${out.win?'Te llevas la apuesta de tu rival.':'Tu rival se lleva tu apuesta.'}</div>
+    <div class="sub" style="margin:4px 0">${out.win?`Te llevas la apuesta de tu rival: ${fmt(out.pot)}.`:`Tu rival se lleva tu apuesta de ${fmt(out.bet)}.`}</div>
     ${out.dcost?`<div class="sub" style="margin:4px 0">🧪 Tus sustancias (${names(out.drugs)}): −${fmt(out.dcost)}</div>`:''}
-    <div class="sub" style="margin:4px 0">🧪 Sustancias del rival: ${odr.length?names(odr):'ninguna'}</div>
+    ${rivals.map(e=>`<div class="sub" style="margin:2px 0">🧪 ${esc(e.stable)}: ${e.pjdr&&e.pjdr.length?names(e.pjdr):'sin sustancias'}</div>`).join('')}
     <div class="sub" style="margin:4px 0">💪 Desgaste: −${out.cl} de condición</div>
     ${out.it?`<div class="recban" style="background:#f2d3ce;color:#8c261b">🩹 ¡Tu caballo se lesionó! ${out.it.name}${out.it.sev===4?' · queda retirado de las pistas':' · gravedad '+SEV[out.it.sev]+'. Revisa la clínica veterinaria.'}${lossTxt(out.it)}</div>`:''}
     <div class="sub" style="margin:4px 0">Carrera no oficial: no cuenta para récords, temporada, Speed Index ni estadísticas.</div>
-    ${res.map((e,i)=>`<div class="pos ${e.you?'you':''}"><b>${i+1}</b><span><span class="pn" style="background:${POST[e.lane].bg};color:${POST[e.lane].fg}">${e.lane+1}</span> ${silk(e.c1,e.c2)} ${esc(e.h.name)}<small>${esc(e.stable)}</small></span><span style="text-align:right"><b>${e.T.toFixed(2)} s</b>${i?`<small>+${(e.T-lead).toFixed(2)}</small>`:'<small>ganador</small>'}</span></div>`).join('')}
-    <button class="btn gold" data-act="endrace">Continuar</button></div>`;
+    ${res.map((e,i)=>`<div class="pos ${e.you?'you':''}"><b>${i+1}</b><span><span class="pn" style="background:${POST[e.lane].bg};color:${POST[e.lane].fg}">${e.lane+1}</span> ${silk(e.c1,e.c2)} ${esc(e.h.name)}<small>${esc(e.stable)} · apostó ${fmt(go.bets[(go.ents.find(x=>x.lane===e.lane)||{}).pid]||0)}</small></span><span style="text-align:right"><b>${e.T.toFixed(2)} s</b>${i?`<small>+${(e.T-lead).toFixed(2)}</small>`:'<small>ganador</small>'}</span></div>`).join('')}
+    <button class="btn" id="rReplay" data-act="replay">🔁 Ver repetición en cámara lenta</button><button class="btn gold" data-act="endrace">Volver a la sala</button></div>`;
   render();
 }
-function pjOppHTML(){
-  const o=PJ.opp,s=PJ.oppSel;if(!o)return'';
-  const hs=s&&s.h;
-  return `<div class="row">${silk(o.c1,o.c2)}<div class="h">${esc(o.name)}</div><span class="sp"></span><span class="badge ${s&&s.ready?'g':'y'}">${s&&s.ready?'Listo':'Preparando'}</span></div>
-  <div class="sub" style="margin-top:4px">${hs?`🐎 <b>${esc(hs.n)}</b> · ${hs.sex==='H'?'hija':'hijo'} de ${esc(hs.sr)} · pelaje ${esc(hs.coat)}<br>Sin récord ni historial: no sabes qué caballo es.`:'Aún no elige caballo'}<br>💰 Apuesta: <b>${fmt(s?s.bet:0)}</b></div>`;
+function pjPlayersHTML(){
+  const L=pjRoster();
+  if(!L.length)return '';
+  const pot=L.reduce((s,p)=>s+((p.sel&&p.sel.bet)||0),0);
+  return `<div class="row"><b>🐎 Mano a mano</b><span class="sp"></span><span class="badge">En juego ${fmt(pot)}</span></div>`+
+   L.map(p=>{const s=p.sel||{},hs=s.h,me=p.me||(PJ.role==='host'&&p.pid==='h');
+     return `<div style="padding:7px 0;border-bottom:1px solid var(--line)"><div class="row">${silk(p.c1,p.c2)}<b>${esc(p.name)}</b>${me?' <small class="sub">(tú)</small>':''}${p.host?' <span class="badge">anfitrión</span>':''}<span class="sp"></span><span class="badge ${s.ready?'g':'y'}">${s.ready?'Listo':'Preparando'}</span></div>
+     <div class="sub" style="margin-top:2px">${hs?`🐎 <b>${esc(hs.n)}</b> · ${hs.sex==='H'?'hija':'hijo'} de ${esc(hs.sr)}${hs.dr&&!me?' · 🧪':''}`:'Aún no elige caballo'} · 💰 ${fmt(s.bet||0)}</div></div>`;}).join('')+
+   (L.length<2?`<div class="sub" style="margin-top:6px">Esperando a tu rival…</div>`:'')+
+   `<div class="sub" style="margin-top:6px">El ganador se lleva la apuesta del rival. No ves el récord ni las victorias del caballo rival.</div>`;
 }
 function pjActHTML(){
-  const bad=pjValidMine(),ready=PJ.sel.ready,o=PJ.oppSel;
-  const wait=ready?(o&&o.ready?'Iniciando…':'Esperando a '+esc(PJ.opp.name)+'…'):'';
+  const bad=pjValidMine(),ready=PJ.sel.ready,L=pjRoster();
+  const wait=L.filter(p=>!(p.sel&&p.sel.ready)&&!(p.me||(PJ.role==='host'&&p.pid==='h'))).map(p=>esc(p.name));
+  const info=PJ.pending?'🏁 Iniciando la carrera…':ready?(L.length<2?'Esperando a que entre otro jugador…':wait.length?'Esperando a: '+wait.join(', '):'Iniciando…'):'';
   return `<button class="btn ${ready?'ghost':'gold'}" data-act="pjready" ${(!ready&&bad)?'disabled':''}>${ready?'↩ Cancelar (cambiar algo)':'✅ Listo para correr'}</button>
-  ${(!ready&&bad)?`<div class="sub" style="margin-top:4px;color:#8c261b">${bad}</div>`:''}${wait?`<div class="sub" style="margin-top:4px">${wait}</div>`:''}${PJ.msg?`<div class="note" style="margin-top:6px">${esc(PJ.msg)}</div>`:''}`;
+  ${(!ready&&bad)?`<div class="sub" style="margin-top:4px;color:#8c261b">${bad}</div>`:''}${info?`<div class="sub" style="margin-top:4px">${info}</div>`:''}${PJ.msg?`<div class="note" style="margin-top:6px">${esc(PJ.msg)}</div>`:''}`;
 }
 function pjSumHTML(){
   const h=PJ.sel.hid&&H(PJ.sel.hid);if(!h||!pjElig(h))return'<div class="sub">Elige un caballo para ver su riesgo.</div>';
@@ -3665,12 +3803,12 @@ function pjRefresh(full){
   if(UI.tab!=='parejeras'||RACE)return;
   if(full)return render();
   const a=$('#pjOpp'),b=$('#pjAct');
-  if(a)a.innerHTML=pjOppHTML();if(b)b.innerHTML=pjActHTML();
+  if(a)a.innerHTML=pjPlayersHTML();if(b)b.innerHTML=pjActHTML();
 }
 /* ---------- chat de sala (parejeras y ventas) ---------- */
 const CHAT_QUICK=['¡Buena suerte!','¿Listo?','Un momento','Gracias','¡Buena carrera!'];
 const chatClean=t=>String(t==null?'':t).replace(/[\u0000-\u001f\u007f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,200);
-function chatLines(S){return S.chat.length?S.chat.map(m=>`<div style="margin:3px 0;word-break:break-word"><b style="color:${m.me?'var(--green,#3f6450)':'#8a6a22'}">${m.me?'Tú':esc(S.opp?S.opp.name:'Rival')}:</b> ${esc(m.t)}</div>`).join(''):'<div class="sub">Aún no hay mensajes. Saluda a tu rival.</div>';}
+function chatLines(S){return S.chat.length?S.chat.map(m=>`<div style="margin:3px 0;word-break:break-word"><b style="color:${m.me?'var(--green,#3f6450)':'#8a6a22'}">${m.me?'Tú':esc(m.n||(S.opp?S.opp.name:'Rival'))}:</b> ${esc(m.t)}</div>`).join(''):'<div class="sub">Aún no hay mensajes. Saluda a tu rival.</div>';}
 function chatBox(id,S){
   return `<div class="card"><div class="title">💬 Chat de la sala</div><div id="${id}L" style="max-height:150px;overflow:auto;font-size:13px">${chatLines(S)}</div>
   <input id="${id}I" type="text" maxlength="200" value="${esc(S.draft||'')}" placeholder="Escribe un mensaje" autocomplete="off" enterkeyhint="send" style="margin-top:6px">
@@ -3689,8 +3827,8 @@ function chatSendFrom(id,S,send,text){
 function chatGot(id,S,m,visible){
   const text=chatClean(m&&m.m);if(!text)return;
   const now=Date.now();S.ct=S.ct.filter(x=>now-x<5000);if(S.ct.length>=6)return;S.ct.push(now);
-  S.chat.push({me:false,t:text});if(S.chat.length>60)S.chat.shift();
-  if(visible()&&!RACE)chatPaint(id,S);else toast('💬 '+(S.opp?S.opp.name:'Rival')+': '+text.slice(0,50));
+  S.chat.push({me:false,t:text,n:m.n?pjClean(m.n):null});if(S.chat.length>60)S.chat.shift();
+  if(visible()&&!RACE)chatPaint(id,S);else toast('💬 '+(m.n?pjClean(m.n):(S.opp?S.opp.name:'Rival'))+': '+text.slice(0,50));
 }
 document.addEventListener('input',e=>{
   const i=e.target&&e.target.id;
@@ -3705,48 +3843,54 @@ function rParejeras(){
   const R=pjRec();
   let h=`<div class="row"><h3>🤝 Parejeras</h3></div>`;
   if(PJ.st==='lobby'){
-    h+=`<div class="note">Carreras <b>no oficiales</b> de uno contra uno con otro jugador conectado. Cada quien decide cuánto apuesta y <b>el ganador se lleva la apuesta del rival</b>. Aquí se permiten sustancias prohibidas (cuestan dinero, desgastan y suben el riesgo de lesión). No cuentan para récords, temporada ni estadísticas.</div>
+    h+=`<div class="note">Carreras <b>no oficiales</b> de uno contra uno, caballo contra caballo, con otro jugador conectado. Cada quien decide cuánto apuesta y <b>el ganador se lleva la apuesta del rival</b>. Aquí se permiten sustancias prohibidas (cuestan dinero, desgastan y suben el riesgo de lesión). No cuentan para récords, temporada ni estadísticas.</div>
     ${PJ.msg?`<div class="note" style="background:#fbe4df;border-color:#b23a2e">${esc(PJ.msg)}</div>`:''}
+    <div class="card" style="border:2px solid var(--gold)"><div class="title" style="margin-top:2px">🔎 Buscar rival</div>
+      <div class="sub">Te empareja con un jugador que esté esperando rival. Si no hay nadie, abre una sala pública con la distancia y la apuesta de abajo para que el próximo que busque te encuentre.</div>
+      <button class="btn gold" data-act="pjsearch" style="margin-top:8px">🔎 Buscar rival ahora</button></div>
     <div class="card"><div class="title">Tu sala</div>
       <div class="sub" style="margin-top:4px">Distancia</div>
       <div class="seg" style="flex-wrap:wrap">${DISTS.map(d=>`<button class="${PJ.D===d?'on':''}" data-act="pjd0" data-v="${d}">${d}</button>`).join('')}</div>
       <div class="sub" style="margin-top:8px">Apuesta de la sala (tu rival la verá antes de entrar)</div>
       <input id="pjBet0" type="text" inputmode="numeric" value="${PJ.sel.bet||''}" placeholder="$0" style="margin-top:4px">
       <div class="sub" style="margin-top:4px">Tienes ${fmt(G.money)}.</div>
-      <button class="btn gold" data-act="pjhost" style="margin-top:8px">🏁 Crear sala</button></div>
+      <button class="btn" data-act="pjhost" style="margin-top:8px">🔒 Crear sala privada (con código para un amigo)</button></div>
     <div class="card" style="margin-top:10px"><div class="title">Unirme a la sala de un amigo</div>
-      <input id="pjCode" type="text" placeholder="Pega o escribe el código" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" style="text-transform:uppercase;margin-top:6px;-webkit-user-select:text;user-select:text"><div class="row" style="gap:6px;margin-top:6px"><button class="btn gold" style="flex:2" data-act="pjpaste">📋 Pegar y unirme</button><button class="btn ghost" style="flex:1" data-act="pjjoin">Unirme</button></div></div>
+      <input id="pjCode" type="text" placeholder="Pega o escribe el código" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" style="text-transform:uppercase;margin-top:6px;-webkit-user-select:text;user-select:text">
+      <div class="row" style="gap:6px;margin-top:6px"><button class="btn gold" style="flex:2" data-act="pjpaste">📋 Pegar y unirme</button><button class="btn ghost" style="flex:1" data-act="pjjoin">Unirme</button></div></div>
     <div class="card"><div class="title">Tu historial de parejeras</div><div class="sub">Ganadas <b>${R.w}</b> · Perdidas <b>${R.l}</b> · Ganado ${fmt(R.won)} · Perdido ${fmt(R.lost)}</div>
     ${R.hist.map(x=>`<div class="sub" style="margin-top:3px">${x.win?'🏆':'✖'} ${esc(x.horse)} vs ${esc(x.rival)} (${esc(x.opp)}) · ${x.D} yd · ${x.bet>=0?'+':''}${fmt(x.bet)}</div>`).join('')}</div>`;
     return h;
   }
-  if(PJ.st==='wait'){
-    h+=PJ.code?`<div class="card" style="text-align:center"><div class="sub">Código de tu sala</div><div data-act="pjcopy" style="font:700 44px 'Oswald',sans-serif;letter-spacing:.18em;margin:6px 0;-webkit-user-select:text;user-select:text">${PJ.code}</div><div class="sub">✅ Ya copié la invitación. Abre WhatsApp, pégala y regresa: la sala sigue abierta.<br>Cuando tu rival entre, empieza la parejera.</div>
-    <div class="row" style="gap:6px;margin-top:8px"><button class="btn gold" style="flex:1" data-act="pjshare">📤 Compartir</button><button class="btn ghost" style="flex:1" data-act="pjcopy">📋 Copiar</button></div></div>`:`<div class="note">${esc(PJ.msg||'Preparando sala…')}</div>`;
-    if(PJ.code)h+=`<div class="card"><div class="sub">📋 Datos de tu sala: <b>${PJ.D} yd</b> · apuesta <b>${fmt(PJ.sel.bet)}</b></div>${PJ.opp?`<div class="sub" style="margin-top:4px">🔎 <b>${esc(PJ.opp.name)}</b> está viendo tu sala…</div>`:''}</div>`;
-    return h+`<button class="btn ghost" data-act="pjleave">Cancelar</button>`;
-  }
+  if(PJ.st==='search')return h+`<div class="card" style="text-align:center"><div style="font-size:40px">🐎🔎🐎</div><div class="h" style="margin:6px 0">${esc(PJ.msg||'Buscando rival…')}</div><div class="sub">Si no hay salas abiertas se crea una pública con ${PJ.D} yd y apuesta de ${fmt(PJ.sel.bet)}.</div></div><button class="btn ghost" data-act="pjleave">Cancelar</button>`;
+  if(PJ.st==='wait')return h+`<div class="note">${esc(PJ.msg||'Preparando sala…')}</div><button class="btn ghost" data-act="pjleave">Cancelar</button>`;
   if(PJ.st==='preview'){
     const o=PJ.opp,pv=PJ.prev;
-    return h+`<div class="card"><div class="row">${silk(o.c1,o.c2)}<div class="h">${esc(o.name)}</div></div>
+    return h+`<div class="card"><div class="row">${silk(o.c1,o.c2)}<div class="h">${esc(o.name)}</div><span class="sp"></span>${pv.pub?'<span class="badge g">🌐 pública</span>':''}</div>
       <div class="kv"><span>Distancia</span><b>${pv.D} yd</b></div>
-      <div class="kv"><span>Apuesta de la sala</span><b>${fmt(pv.bet)}</b></div>
-      <div class="kv"><span>Tu dinero</span><b>${fmt(G.money)}</b></div>
+      <div class="kv"><span>Apuesta del anfitrión</span><b>${fmt(pv.bet)}</b></div>
+            <div class="kv"><span>Tu dinero</span><b>${fmt(G.money)}</b></div>
       <div class="sub" style="margin-top:6px">Al entrar tú decides cuánto apuestas y con qué caballo corres. El ganador se lleva la apuesta del rival.</div>
       ${pv.bet>G.money?`<div class="note" style="margin-top:6px;background:#fbe4df;border-color:#b23a2e">Esa apuesta es mayor que tu dinero. Puedes entrar y poner una apuesta menor.</div>`:''}
       <button class="btn gold" data-act="pjenter" style="margin-top:8px">✅ Entrar a la sala</button><button class="btn ghost" data-act="pjleave">Salir</button></div>`;
   }
   if(PJ.st==='join')return h+`<div class="note">${esc(PJ.msg||'Conectando…')}</div><button class="btn ghost" data-act="pjleave">Cancelar</button>`;
   /* sala */
-  const els=G.horses.filter(pjElig);
-  h+=`<div class="card" id="pjOpp">${pjOppHTML()}</div>
-  <div class="title" style="color:var(--muted)">Distancia ${PJ.role==='host'?'':'(la elige el anfitrión)'}</div>
-  ${PJ.role==='host'?`<div class="seg" style="flex-wrap:wrap">${DISTS.map(d=>`<button class="${PJ.D===d?'on':''}" data-act="pjdist" data-v="${d}">${d}</button>`).join('')}</div>`:`<div class="sub"><b>${PJ.D} yd</b></div>`}
+  const els=G.horses.filter(pjElig),host=PJ.role==='host';
+  if(host&&PJ.code)h+=PJ.pub?`<div class="card" style="text-align:center"><span class="badge g">🌐 Sala pública ${esc(PJ.code)}</span><div class="sub" style="margin-top:6px">El próximo jugador que toque <b>Buscar rival</b> entrará a correr contra ti. También puedes invitar a un amigo con el código.</div>
+      <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm gold" style="flex:1" data-act="pjshare">📤 Invitar</button><button class="btn sm ghost" style="flex:1" data-act="pjcopy">📋 Copiar código</button></div></div>`
+    :`<div class="card" style="text-align:center"><div class="sub">Código de tu sala privada</div><div data-act="pjcopy" style="font:700 40px 'Oswald',sans-serif;letter-spacing:.18em;margin:4px 0;-webkit-user-select:text;user-select:text">${PJ.code}</div>
+      <div class="sub">Compártelo con tu rival. Cuando entre, empieza la parejera.</div>
+      <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm gold" style="flex:1" data-act="pjshare">📤 Compartir</button><button class="btn sm ghost" style="flex:1" data-act="pjcopy">📋 Copiar</button></div></div>`;
+  if(host){const pv=Object.values(PJ.links).filter(l=>l.st==='preview');if(pv.length)h+=`<div class="sub" style="margin:0 2px 8px">🔎 Viendo tu sala: ${pv.map(l=>esc(l.name)).join(', ')}</div>`;}
+  h+=`<div class="card" id="pjOpp">${pjPlayersHTML()}</div>
+  <div class="title" style="color:var(--muted)">Distancia ${host?'':'(la elige el anfitrión)'}</div>
+  ${host?`<div class="seg" style="flex-wrap:wrap">${DISTS.map(d=>`<button class="${PJ.D===d?'on':''}" data-act="pjdist" data-v="${d}">${d}</button>`).join('')}</div>`:`<div class="sub"><b>${PJ.D} yd</b></div>`}
   <div class="title" style="color:var(--muted)">Tu caballo</div>
   ${els.length?els.map(x=>`<div class="card tap" data-act="pjhorse" data-id="${x.id}" style="${PJ.sel.hid===x.id?'outline:2px solid var(--gold)':''}"><div class="row"><span class="dot" style="background:${COAT_HEX[x.coat]}"></span><div class="h">${esc(x.name)}</div><span class="sp"></span><span class="sub">Rating ${Math.round(rating(x))} · Cond ${Math.round(x.cond)}</span></div></div>`).join(''):'<div class="note">No tienes caballos aptos (deben estar sanos, en competencia y con condición de 40 o más).</div>'}
   <div class="title" style="color:var(--muted)">Nombre con el que corre</div>
-  <input id="pjAlias" type="text" maxlength="20" value="${esc(PJ.sel.alias||'')}" placeholder="Nombre falso para tu rival (opcional)" autocomplete="off">
-  <div class="sub" style="margin-top:4px">Tu rival solo verá este nombre y de quién es hijo; nunca su récord ni sus victorias. Si lo dejas vacío, saldrá su nombre real.</div>
+  <input id="pjAlias" type="text" maxlength="20" value="${esc(PJ.sel.alias||'')}" placeholder="Nombre falso para tus rivales (opcional)" autocomplete="off">
+  <div class="sub" style="margin-top:4px">Tus rivales solo verán este nombre y de quién es hijo; nunca su récord ni sus victorias. Si lo dejas vacío, saldrá su nombre real.</div>
   <div class="title" style="color:#8c261b">Sustancias prohibidas (sin control)</div>
   <div class="row" style="gap:6px">${DRUGS.map(x=>`<button class="btn sm ${PJ.sel.drugs.includes(x.id)?'red':'ghost'}" style="flex:1 1 0;min-width:0;font-size:11px;letter-spacing:0;padding:8px 2px" data-act="pjdrug" data-id="${x.id}">${x.name.replace(' prohibido','')}<br>+${x.boost} · ${fmt(x.cost)}</button>`).join('')}</div>
   <div class="sub" style="margin-top:4px">Se pueden combinar. Cada una suma rating, pero gasta condición y sube el riesgo de lesión.</div>
@@ -3757,7 +3901,7 @@ function rParejeras(){
   <div class="card" id="pjSum" style="margin-top:8px">${pjSumHTML()}</div>
   <div id="pjAct">${pjActHTML()}</div>
   ${chatBox('pjc',PJ)}
-  <button class="btn ghost" data-act="pjleave" style="margin-top:8px">Salir de la sala</button>`;
+  <button class="btn ghost" data-act="pjleave" style="margin-top:8px">${host?'Cerrar la sala':'Salir de la sala'}</button>`;
   return h;
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;[PJ,SV].forEach(S=>{try{if(S&&S.peer&&S.peer.disconnected&&!S.peer.destroyed)S.peer.reconnect();}catch(e){}});});
@@ -3787,15 +3931,16 @@ function pjAction(a,t){
   const id=t.dataset.id,v=t.dataset.v;
   if(PJ.pending&&a!=='pjleave'){toast('Iniciando la carrera…');return;}
   switch(a){
+    case 'pjsearch':pjSearch();break;
     case 'pjhost':pjHost();break;
     case 'pjd0':{if(PJ.st==='lobby'&&DISTS.includes(+v)){PJ.D=+v;render();}break;}
     case 'pjenter':{
       if(PJ.st!=='preview')break;
-      PJ.st='room';PJ.D=PJ.prev.D;PJ.sel.bet=Math.min(PJ.prev.bet,Math.max(0,Math.floor(G.money)));PJ.sel.ready=false;
+      PJ.st='room';PJ.D=PJ.prev.D;PJ.sel.bet=Math.min(PJ.prev.bet,Math.max(0,Math.floor(G.money)));PJ.sel.ready=false;PJ.msg='';
       pjSend({t:'enter'});pjSendSel();render();break;}
     case 'pjjoin':{const e=$('#pjCode');pjJoin(e?e.value:'');break;}
-    case 'pjleave':{const was=PJ.st;pjDestroy();if(was==='room')toast('Saliste de la sala');render();break;}
-    case 'pjdist':{if(PJ.role!=='host'||!DISTS.includes(+v))break;PJ.D=+v;pjSend({t:'cfg',D:PJ.D});pjChanged();render();break;}
+    case 'pjleave':{const was=PJ.st,host=PJ.role==='host';pjDestroy();if(was==='room')toast(host?'Cerraste la sala':'Saliste de la sala');render();break;}
+    case 'pjdist':{if(PJ.role!=='host'||!DISTS.includes(+v))break;PJ.D=+v;pjChanged();render();break;}
     case 'pjhorse':{PJ.sel.hid=id;pjChanged();render();break;}
     case 'pjdrug':{const i=PJ.sel.drugs.indexOf(id);if(i>=0)PJ.sel.drugs.splice(i,1);else if(PJ_FX[id])PJ.sel.drugs.push(id);pjChanged();render();break;}
     case 'pjbet':{PJ.sel.bet=v==='all'?Math.max(0,Math.floor(G.money-pjDrugCost(PJ.sel.drugs))):Math.min(+v,Math.max(0,Math.floor(G.money)));pjChanged();render();break;}
@@ -4083,7 +4228,7 @@ function clickMain(e){
   switch(a){
     case 'pjcsend':case 'pjcq':case 'svcsend':case 'svcq':chatAct(a,t);break;
     case 'svsel':case 'svhost':case 'svjoin':case 'svleave':case 'svbuy':case 'svshare':case 'svcopy':case 'svpaste':case 'svpay':case 'svcancelp':svAction(a,t);break;
-    case 'pjenter':case 'pjd0':case 'pjhost':case 'pjjoin':case 'pjleave':case 'pjdist':case 'pjhorse':case 'pjdrug':case 'pjbet':case 'pjready':case 'pjshare':case 'pjcopy':case 'pjpaste':pjAction(a,t);break;
+    case 'pjsearch':case 'pjenter':case 'pjd0':case 'pjhost':case 'pjjoin':case 'pjleave':case 'pjdist':case 'pjhorse':case 'pjdrug':case 'pjbet':case 'pjready':case 'pjshare':case 'pjcopy':case 'pjpaste':pjAction(a,t);break;
     case 'tab':UI.tab=v;render();break;
     case 'calcl':misDone('l');openSheet(calClassics());break;
     case 'ranchname':{const n=(($('#ranchn')&&$('#ranchn').value)||'').trim();if(n){G.ranch=n.slice(0,26);save();render();toast('Nombre del rancho guardado');}break;}
