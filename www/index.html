@@ -1419,7 +1419,7 @@ function errReport(e,where){
 }
 function errPanel(e){
   errReport(e,'pantalla '+UI.tab);const r=window.__err||{};
-  const rep='Quarter Horse V43 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
+  const rep='Quarter Horse V44 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
   const m=$('#main');if(!m)return;
   m.innerHTML=`<div class="card"><div class="h">⚠️ Esta pantalla tuvo un problema</div><div class="sub" style="margin:6px 0">Tu partida está a salvo. Puedes volver a la Cuadra o exportar un respaldo. Si se repite, copia el reporte y mándaselo a Claude.</div>
   <textarea readonly style="width:100%;height:110px;font-size:10px;border-radius:8px;padding:6px;box-sizing:border-box">${esc(rep)}</textarea>
@@ -1764,11 +1764,17 @@ function calClassics(){
   const gc=g=>g===1?'#b8860b':g===2?'#6b7b8c':g===3?'#a0522d':'#8a8a8a',gt=g=>g?'G'+g:'Cal.';
   let h='<h3>📅 Calendario de clásicos · temporada '+S+'</h3><div class="sub" style="margin-bottom:6px">Estás en la <b>semana '+sw+'</b> de '+SEASON_WEEKS+'. <b>'+E.filter(e=>e.g).length+' clásicos graduados</b> fijos en la temporada (G1, G2 y G3). Además cada semana hay clásicos generales en todas las distancias.</div>';
   let last=0;
-  for(const e of E){
+  const GH=t=>`<div style="margin:12px 0 4px;padding:7px 10px;border-radius:8px;background:linear-gradient(90deg,#8a6a12,#d9b43c,#8a6a12);color:#1b1608;font:700 14px 'Oswald',sans-serif;letter-spacing:.5px;text-align:center">${t}</div>`;
+  const two=e=>e.juv||e.every||e.n===FUT.NAME;
+  const E2=E.filter(two),E3=E.filter(e=>!two(e));
+  const sect=[[GH('2 AÑOS · FUTURITYS Y TRIPLE CORONA 👑'),E2],[GH('3 AÑOS · CLÁSICOS DE LA ÉLITE'),E3]];
+  for(const [hd,LL] of sect){h+=hd;
+  for(const e of LL){
     const end=e.to||e.w,past=!e.every&&end<sw,now=e.every?sw%3===0:(sw>=e.w&&sw<=end);
     const win=e.g?done.find(c=>c.race===(e.dn||e.n)):null;
-    h+=`<div class="row" style="gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #e3d9bf;${past?'opacity:.55':''}"><div style="min-width:46px;font:700 15px 'Oswald',sans-serif;color:#3b4a2f">${e.to?'S'+e.w+'–'+e.to:'S'+e.w}</div><div style="flex:1"><div style="font-weight:600;font-size:14px">${esc(e.n)}${e.juv?' · 2 años':''}</div><div class="sub">${e.D} yd · bolsa ${fmt(e.p)}${win?` · 🏆 ${esc(win.horse)} (${esc(win.stable)})`:''}</div></div><span class="badge" style="background:${gc(e.g)};color:#fff">${gt(e.g)}</span>${now?'<span class="badge y">AHORA</span>':past?'<span class="sub">✔</span>':''}</div>`;
-  }
+    h+=`<div class="row" style="gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #e3d9bf;${past?'opacity:.55':''}"><div style="min-width:46px;font:700 15px 'Oswald',sans-serif;color:#3b4a2f">${e.to?'S'+e.w+'–'+e.to:'S'+e.w}</div><div style="flex:1"><div style="font-weight:600;font-size:14px">${esc(e.n)}</div><div class="sub">${e.D} yd · bolsa ${fmt(e.p)}${win?` · 🏆 ${esc(win.horse)} (${esc(win.stable)})`:''}</div></div><span class="badge" style="background:${gc(e.g)};color:#fff">${gt(e.g)}</span>${now?'<span class="badge y">AHORA</span>':past?'<span class="sub">✔</span>':''}</div>`;
+  }}
+  h+=GH('CATEGORÍAS')+'<div class="sub"><b>G1</b> Máxima élite · <b>G2</b> Alto nivel · <b>G3</b> Gran nivel · <b>Cal.</b> calificatoria</div>';
   h+='<div class="sub" style="margin-top:8px">🔨 Subasta Selecta: semanas 1–5 · Subasta de potros Futurity: semanas 20–23. 👑 Triple Corona: gana el Derby Nacional, la Copa Sierra Juvenil y el Gran Premio Juvenil con un potro de 2 años ($5 millones).</div>';
   return h;
 }
@@ -4229,26 +4235,34 @@ function pjRHorses(si){
   const st=G.stables[si],h=H(PJ.sel.hid);if(!st||!h)return;
   const hs_=G.rivalHorses.filter(x=>x.sid===si&&pjOkR(x)).sort((a,b)=>rating(b)-rating(a));
   openSheet(`<div class="row" style="gap:10px;align-items:center;margin-bottom:6px">${ownImg(si,64)}<div><h3 style="margin:0">${esc(st.name)}</h3><div class="sub">${esc(ownerOf(si).n)} · ${PJ.D} yd · apuesta ${fmt(PJ.rbet)}</div></div></div>`+
-   hs_.map(x=>`<div class="card ph2">${phImg(rivKind(x),x.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[x.coat]}"></span><div class="h">${esc(x.name)}</div><span class="sp"></span><span class="badge">${x.sex==='H'?'♀':'♂'} R${Math.round(rating(x))}</span></div><div class="sub">${ageText(x)} · condición ${Math.round(x.cond)}%</div>${statBars(x)}<button class="btn gold" style="margin-top:4px" data-act="pjrc" data-id="${x.id}">⚔️ Retar a ${esc(x.name)}</button></div>`).join('')+
+   hs_.map(x=>`<div class="card ph2">${phImg(rivKind(x),x.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[x.coat]}"></span><div class="h">${esc(x.name)}</div><span class="sp"></span><span class="badge">${x.sex==='H'?'♀':'♂'} R${Math.round(rating(x))}</span></div><div class="sub">${ageText(x)} · condición ${Math.round(x.cond)}% · tu probabilidad ≈ ${Math.round(100*(1-pjRPr(h,x,PJ.D)))}% a ${PJ.D} yd</div>${statBars(x)}<button class="btn gold" style="margin-top:4px" data-act="pjrc" data-id="${x.id}">⚔️ Retar a ${esc(x.name)}</button></div>`).join('')+
    `<button class="btn ghost" data-act="pjrst">Volver a las cuadras</button>`);
 }
-function pjRChallenge(rid){
-  const r=RH(rid),h=H(PJ.sel.hid);if(!r||!h)return;const st=G.stables[r.sid],b=PJ.rbet,D=PJ.D;
+function pjRPr(h,r,D){const Pm=pjP(h,D,[]),Pr=pjP(r,D,[]);return 1/(1+Math.exp((Pm-Pr)/3.5));}
+function pjRChallenge(rid,Dsel){
+  const r=RH(rid),h=H(PJ.sel.hid);if(!r||!h)return;const st=G.stables[r.sid],b=PJ.rbet,D=Dsel||PJ.D;
   const w=G.pjAi&&G.pjAi.w===G.week?G.pjAi.n:0;
   if(w>=4){toast('Ya corriste 4 parejeras esta semana; deja descansar a tus caballos');return;}
-  const Pm=pjP(h,D,[]),Pr=pjP(r,D,[]),pr=1/(1+Math.exp((Pm-Pr)/3.5)),cash=stCash(st),pf=pfOf(r.sid);
-  const need=pf==='corr'?.33:pf==='crio'?.42:.5,ow=ownerOf(r.sid).n;
-  let msg,kind='decline',nb=b;
+  const pr=pjRPr(h,r,D),cash=stCash(st),pf=pfOf(r.sid);
+  const need=pf==='corr'?.2:pf==='crio'?.28:.36,ow=ownerOf(r.sid).n;
+  let msg,kind='decline',nb=b,ND=D,alt=0;
   if(b>cash*0.4)msg=`“Esa apuesta me sale muy alta para mi caja. Baja la apuesta y hablamos.”`;
-  else if(pr<need)msg=`“No me conviene: tu caballo está muy por encima del mío. Busca a otro.”`;
+  else if(pr<need){
+    /* contrapropuesta: la distancia donde su caballo se defiende mejor */
+    const best=DISTS.map(d=>({d,p:pjRPr(h,r,d)})).sort((x,y)=>y.p-x.p)[0];
+    if(best&&best.d!==D&&best.p>=need){kind='alt';ND=best.d;alt=best.p;msg=`“A ${D} yardas no me conviene, pero mi ${esc(r.name)} rinde a <b>${ND} yardas</b>. Si quieres, corremos ahí.”`;}
+    else msg=`“Tu caballo está muy por encima del mío en cualquier distancia. Busca a otro de mi cuadra.”`;
+  }
   else if(pr>=0.6&&b*2<=G.money&&b*2<=cash*0.4){kind='counter';nb=b*2;msg=`“Me gusta mi caballo. Acepto, pero a <b>doble apuesta</b>: ${fmt(nb)} cada quien.”`;}
   else{kind='accept';msg=pr>=0.5?'“Va. Prepárate a perder.”':'“Trato hecho. Que gane el mejor.”';}
+  const mine=Math.round(100*(1-(kind==='alt'?alt:pr)));
   openSheet(`<div class="row" style="gap:10px;align-items:center">${ownImg(r.sid,64)}<div><h3 style="margin:0">${esc(ow)}</h3><div class="sub">${esc(st.name)} · ${esc(r.name)} (R${Math.round(rating(r))})</div></div></div>
    <div class="card" style="background:#fff8e1;color:#3a2a10;margin-top:8px">🗣️ ${msg}</div>
-   ${kind==='decline'?'':`<div class="sub" style="margin:6px 0">${esc(h.name)} vs ${esc(r.name)} · ${D} yd · apuesta ${fmt(nb)} cada uno</div><button class="btn gold" data-act="pjrgo" data-id="${r.id}" data-v="${nb}">${kind==='counter'?'✅ Aceptar a doble apuesta y correr':'🏁 ¡A correr!'}</button>`}
+   ${kind==='decline'?'':`<div class="sub" style="margin:6px 0">${esc(h.name)} vs ${esc(r.name)} · ${ND} yd · apuesta ${fmt(nb)} cada uno · tu probabilidad ≈ ${mine}%</div><button class="btn gold" data-act="pjrgo" data-id="${r.id}" data-v="${nb}" data-d="${ND}">${kind==='counter'?'✅ Aceptar a doble apuesta y correr':kind==='alt'?'✅ Aceptar a '+ND+' yd y correr':'🏁 ¡A correr!'}</button>`}
    <button class="btn ghost" data-act="pjrs" data-v="${r.sid}">${kind==='decline'?'Elegir otro caballo':'Mejor no'}</button>`);
 }
-function pjRGo(rid,b){
+function pjRGo(rid,b,Dn){
+  if(Dn&&DISTS.includes(+Dn))PJ.D=+Dn;
   const r=RH(rid),h=H(PJ.sel.hid);if(!r||!h||!pjElig(h)||!pjOkR(r)){toast('Ese enfrentamiento ya no es posible');closeSheet();return;}
   const st=G.stables[r.sid],D=PJ.D;b=pjMoney(b);
   if(b>G.money){toast('No te alcanza para esa apuesta');return;}
@@ -4791,7 +4805,7 @@ function clickMain(e){
     case 'pjrst':pjRStables();break;
     case 'pjrs':pjRHorses(+v);break;
     case 'pjrc':pjRChallenge(id);break;
-    case 'pjrgo':pjRGo(id,v);break;
+    case 'pjrgo':pjRGo(id,v,t.dataset.d);break;
     case 'offacc':{const h=(G.rivalHorses||[]).find(x=>x.id===id);if(!h)break;const n=negState(h);dealDone(h,n.cur,'“Un gusto hacer negocios.”');break;}
     case 'achvis':G.noAch=!G.noAch;if(G.noAch)ACHQ.length=0;save();render();achSheet();break;
     case 'pickmare':UI.mare=id;render();break;
