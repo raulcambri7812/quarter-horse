@@ -1910,7 +1910,7 @@ function rMercado(){
      h+=`<div class="note">💰 Cuadra más fuerte: <b>${esc(cs[0].n)}</b> (${fmt(Math.round(cs[0].c/1000)*1000)}) · En apuros: <b>${esc(cs[cs.length-1].n)}</b> (${fmt(Math.round(cs[cs.length-1].c/1000)*1000)}). Las cuadras con caja compran más en las subastas; las que se quedan sin fondos venden caballos o quiebran.</div>`;}
     G.stables.forEach((st,si)=>{
       const ls=G.rstuds.filter(x=>x.sid===si).sort((a,b)=>rating(b)-rating(a));
-      h+=`<div class="title">${silk(st.c1,st.c2)} ${esc(st.name)} <span class="badge k">${PF[pfOf(si)][0]} ${PF[pfOf(si)][1]}</span> <span class="badge ${stCash(st)<80000?'r':'g'}">💵 ${fmt(Math.round(stCash(st)/1000)*1000)}</span>${st.brk?` <span class="badge y">🏦 ×${st.brk}</span>`:''}</div>`;
+      h+=`<div class="row" style="gap:8px;margin-top:8px">${ownImg(si,40)}<div class="sub">Propietario: <b>${esc(ownerOf(si).n)}</b></div></div><div class="title">${silk(st.c1,st.c2)} ${esc(st.name)} <span class="badge k">${PF[pfOf(si)][0]} ${PF[pfOf(si)][1]}</span> <span class="badge ${stCash(st)<80000?'r':'g'}">💵 ${fmt(Math.round(stCash(st)/1000)*1000)}</span>${st.brk?` <span class="badge y">🏦 ×${st.brk}</span>`:''}</div>`;
       h+=`<button class="btn ghost sm" style="margin:2px 0 6px" data-act="stable" data-v="${si}">🏠 Ver cuadra y sus caballos · hacer oferta</button>`;
       if(!ls.length)h+='<div class="sub">Sin sementales por ahora.</div>';
       h+=ls.map(s=>{const sold=(s.bk||0)>=RS_CAP;const mi=G.myShares&&G.myShares[s.id];return `<div class="card ph2">${phImg('semental',s.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[s.coat]}"></span><div class="h">${flg(s)} ${esc(s.name)}</div>${s.syn?'<span class="badge k">🤝 Sindicato</span>':''}<span class="sp"></span><b>${fmt(sireCost(s))}</b></div>
@@ -3112,39 +3112,77 @@ function negState(h){
   n={int:Math.random()<pInt,rsv,T:0,r:0,cd:0,cur:Math.round(rsv*1.3/50)*50};
   return G.neg[h.id]=n;
 }
+const OWN_ORD=[11,4,2,13,6,9,3,15,10,5,12,8,21,25,7,14,16,17,18,19,20,22,24];
+const OWN_NAMES={11:'Don Rufino Cavazos',4:'Don Aurelio Vega',2:'Ernesto Salas',13:'Wilfrido Ibarra',6:'Héctor Quintero',9:'Tomás Beltrán',3:'Gael Montoya',15:'Rafael Cantú',10:'Isaías Webb',5:'Augusto Leal',12:'Joaquín Duarte',8:'Víctor Salgado',21:'Mateo Cervantes',25:'Silvestre Cruz',7:'Ramón Ochoa',14:'Leonel Arce',16:'Bruno Padilla',17:'Cristóbal Ruiz',18:'Emilio Zárate',19:'Gustavo Herrera',20:'Ignacio Fierro',22:'Camilo Reyes',24:'Octavio Nieto'};
+function ownerOf(si){const k=OWN_ORD[si%OWN_ORD.length];return{n:OWN_NAMES[k],img:'img/dueno_'+String(k).padStart(2,'0')+'.webp'};}
+const ownImg=(si,px)=>`<img src="${ownerOf(si).img}" alt="" style="width:${px}px;height:${px}px;border-radius:12px;object-fit:cover;border:2px solid #c9a24a;flex:none" onerror="this.style.display='none'">`;
+const rivKind=h=>isFoal(h)?'potro':(h.sex==='H'&&h.status==='retired')?'yegua':(h.sex==='M'&&h.status==='retired')?'semental':'cuadra';
+/* chequeo veterinario con radiografías: los hallazgos son fijos por caballo */
+const VX=[['Rodillas (carpos)','chip'],['Menudillos y suspensor','sus'],['Tendones flexores','ten'],['Cascos y navicular',null]];
+const VXG=['Limpio','Desgaste leve','Hallazgo moderado','Hallazgo serio'],VXC=['#4f8a3a','#b8a52a','#e0801a','#c0392b'];
+function vetCalc(h){return VX.map((a,i)=>{const r=(Math.abs(hs(String(h.id)+'vx'+i))%1000)/1000;return{n:a[0],inj:a[1],g:r<.62?0:r<.86?1:r<.96?2:3};});}
+const vetCost=h=>Math.max(1200,Math.round((900+horseValue(h)*0.02)/50)*50);
+function vetHTML(h){
+  const n=(G.neg||{})[h.id];if(!n||!n.vet)return '';
+  const v=vetCalc(h),worst=Math.max(...v.map(x=>x.g));
+  return `<div class="card" style="background:#14202b;color:#dfeaf2;border:1px solid #2c4256"><div class="row"><b>🩻 Informe veterinario</b><span class="sp"></span><span class="badge ${worst>=3?'r':worst>=2?'y':'g'}">${worst>=3?'Riesgo alto':worst>=2?'Con reservas':worst>=1?'Aceptable':'Sano'}</span></div>`+
+   v.map(x=>`<div class="row" style="margin:4px 0"><span style="flex:1">${x.n}</span><span style="color:${VXC[x.g]};font-weight:700">${VXG[x.g]}</span></div><div style="height:6px;border-radius:4px;background:#0a121a;margin-bottom:2px"><div style="width:${25+x.g*25}%;height:6px;border-radius:4px;background:${VXC[x.g]}"></div></div>`).join('')+
+   `<div class="sub" style="color:#9fb6c6;margin-top:6px">${worst>=3?'Un hallazgo serio: puede llegar lesionado a tu cuadra. Úsalo para pedir rebaja.':worst>=2?'Hay desgaste moderado. El dueño ya aceptó rebajar algo.':'Sin problemas relevantes en las radiografías.'}</div></div>`;
+}
+function hInfo(h){
+  const wl=h.races?` · ${h.wins||0} victoria${(h.wins||0)===1?'':'s'} en ${h.races} carreras`:' · sin carreras todavía';
+  const sx=h.si?`⚡ Performance: <b>${siTag(siShow(h))}</b>`:'⚡ Performance: <b>sin Speed Index</b> (aún sin carreras oficiales)';
+  return `<div class="sub" style="margin:3px 0">🧬 Hijo de <b>${esc(h.sireName||'—')}</b> × <b>${esc(h.damName||'—')}</b> · línea de <b>${esc(lineOf(h))}</b></div>
+   <div class="sub" style="margin:3px 0">💰 Ganado: <b>${fmt(h.earn||0)}</b>${wl}</div>
+   <div class="sub" style="margin:3px 0">${sx} · Rating ${Math.round(rating(h))} · ${idealTxt(h)}</div>`;
+}
 function stableSheet(si){
-  const st=G.stables[si];if(!st)return;
+  const st=G.stables[si];if(!st)return;const ow=ownerOf(si);
   const hs_=G.rivalHorses.filter(x=>x.sid===si&&!x.g&&!x.ex&&!x.usa).sort((a,b)=>rating(b)-rating(a));
   const sts=(G.rstuds||[]).filter(x=>x.sid===si).sort((a,b)=>rating(b)-rating(a));
-  openSheet(`<h3>${silk(st.c1,st.c2)} ${esc(st.name)}</h3><div class="sub">${PF[pfOf(si)][0]} ${PF[pfOf(si)][1]} · 💵 ${fmt(Math.round(stCash(st)/1000)*1000)} · ${hs_.length} caballos</div><div class="note">Toca <b>Hacer oferta</b> para negociar. Cada dueño decide si quiere vender, puede rechazar o contraofertar. Si lo presionas demasiado, rompe la negociación por unas semanas.</div>`+
+  openSheet(`<div class="row" style="gap:10px;align-items:center;margin-bottom:6px">${ownImg(si,84)}<div><h3 style="margin:0">${silk(st.c1,st.c2)} ${esc(st.name)}</h3><div class="sub">Propietario: <b>${esc(ow.n)}</b></div><div class="sub">${PF[pfOf(si)][0]} ${PF[pfOf(si)][1]} · 💵 ${fmt(Math.round(stCash(st)/1000)*1000)} · ${hs_.length} caballos</div></div></div><div class="note">Toca <b>Hacer oferta</b> para negociar con ${esc(ow.n.split(' ')[0]==='Don'?ow.n:ow.n.split(' ')[0])}. Cada dueño decide si quiere vender, puede rechazar o contraofertar. Si lo presionas demasiado, rompe la negociación por unas semanas.</div>`+
    (hs_.length?hs_.map(h=>{const n=(G.neg||{})[h.id];const blk=n&&n.T>=5&&n.cd>G.week;
-     return `<div class="card"><div class="row"><span class="dot" style="background:${COAT_HEX[h.coat]}"></span><div class="h">${esc(h.name)}</div><span class="sp"></span><span class="badge">${h.sex==='H'?'♀':'♂'} R${Math.round(rating(h))}</span></div><div class="sub">${ageText(h)} · ${idealTxt(h)} · ${h.wins||0} victorias de ${h.races||0}</div>${statBars(h)}<button class="btn gold" style="margin-top:4px" data-act="offer" data-id="${h.id}" ${blk?'disabled':''}>${blk?'Negociación rota · espera unas semanas':'💬 Hacer oferta'}</button></div>`;}).join(''):'<div class="empty">Esta cuadra no tiene caballos a la vista.</div>')+
+     return `<div class="card ph2">${phImg(rivKind(h),h.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[h.coat]}"></span><div class="h">${esc(h.name)}</div><span class="sp"></span><span class="badge">${h.sex==='H'?'♀':'♂'} R${Math.round(rating(h))}</span></div><div class="sub">${ageText(h)}</div>${hInfo(h)}${statBars(h)}<button class="btn gold" style="margin-top:4px" data-act="offer" data-id="${h.id}" ${blk?'disabled':''}>${blk?'Negociación rota · espera unas semanas':'💬 Hacer oferta'}</button></div>`;}).join(''):'<div class="empty">Esta cuadra no tiene caballos a la vista.</div>')+
    (sts.length?`<div class="title">Sementales</div><div class="sub">Se reservan en Mercado → Cuadras: ${sts.map(x=>esc(x.name)+' (R'+Math.round(rating(x))+')').join(', ')}.</div>`:'')+
    `<button class="btn ghost" data-act="close">Cerrar</button>`);
 }
 function offerSheet(id,msg){
   const h=G.rivalHorses.find(x=>x.id===id);if(!h){toast('Ese caballo ya no está disponible');return;}
-  const n=negState(h),st=G.stables[h.sid],T=Math.min(4,n.T);
+  const n=negState(h),st=G.stables[h.sid],T=Math.min(4,n.T),ow=ownerOf(h.sid);
   const sug=Math.round((n.r?n.cur:n.cur*.85)/50)*50;
-  openSheet(`<h3>💬 ${esc(h.name)} · ${esc(st.name)}</h3><div class="sub">${h.sex==='H'?'Yegua':'Macho'} · ${ageText(h)} · Rating ${Math.round(rating(h))} · valor de mercado ${fmt(horseValue(h))}</div>${statBars(h)}
+  openSheet(`<div class="row" style="gap:10px;align-items:center;margin-bottom:4px">${ownImg(h.sid,64)}<div><h3 style="margin:0">${esc(h.name)}</h3><div class="sub">${esc(ow.n)} · ${esc(st.name)}</div></div></div>
+   <div class="card ph2" style="margin:4px 0">${phImg(rivKind(h),h.coat)}<div class="sub">${h.sex==='H'?'Yegua':'Macho'} · ${ageText(h)} · valor de mercado ${fmt(horseValue(h))}</div>${hInfo(h)}${statBars(h)}</div>
+   ${vetHTML(h)}
+   ${n.vet?'':`<button class="btn ghost" data-act="vetchk" data-id="${h.id}" ${G.money<vetCost(h)?'disabled':''}>🩻 Chequeo veterinario con radiografías · ${fmt(vetCost(h))} (lo pagas tú)</button>`}
    <div class="note">${n.r?`Contraoferta del dueño: <b>${fmt(n.cur)}</b>`:`Precio que pide: <b>${fmt(n.cur)}</b>`} · Ronda ${n.r}/5</div>
    <div class="sub" style="margin:6px 0 2px">😬 Tensión: <b>${NEGTXT[T]}</b></div><div style="display:flex;gap:3px;margin-bottom:8px">${[0,1,2,3,4].map(i=>`<span style="flex:1;height:9px;border-radius:5px;background:${i<n.T?['#7fb04a','#c8b83a','#e0a030','#d8662a','#c0392b'][i]:'#d9d2c0'}"></span>`).join('')}</div>
-   ${msg?`<div class="card" style="background:#fff8e1;color:#3a2a10">🗣️ ${msg}</div>`:''}
+   ${msg?`<div class="card" style="background:#fff8e1;color:#3a2a10"><div class="row" style="gap:8px;align-items:flex-start">${ownImg(h.sid,40)}<div>${msg}</div></div></div>`:''}
    <input type="number" id="offv" value="${sug}" step="50" min="100" style="width:100%;margin:6px 0"><div class="sub" style="margin-bottom:6px">Tienes ${fmt(G.money)}</div>
    <button class="btn gold" data-act="offgo" data-id="${h.id}">Hacer esta oferta</button>
    ${n.r?`<button class="btn" data-act="offacc" data-id="${h.id}" ${G.money<n.cur?'disabled':''}>✅ Aceptar su contraoferta · ${fmt(n.cur)}</button>`:''}
    <button class="btn ghost" data-act="stable" data-v="${h.sid}">Volver a la cuadra</button>`);
+}
+function vetDo(id){
+  const h=G.rivalHorses.find(x=>x.id===id);if(!h)return;const n=negState(h);if(n.vet)return offerSheet(id);
+  const c=vetCost(h);if(G.money<c){toast('No te alcanza para el chequeo');return;}
+  G.money-=c;n.vet=true;addTx('Chequeo veterinario',h,c,stName(h.sid));
+  const sev=vetCalc(h).reduce((q,x)=>q+(x.g>=2?x.g-1:0),0);let msg='“Adelante, revisa lo que quieras. Aquí no escondemos nada.”';
+  if(sev>0){n.rsv=Math.max(300,Math.round(n.rsv*(1-0.08*sev)/50)*50);n.cur=Math.max(n.rsv,Math.round(n.cur*(1-0.06*sev)/50)*50);msg='“Veo que las placas muestran algo. Está bien, te rebajo un poco.”';}
+  save();render();offerSheet(id,msg);
 }
 function dealDone(h,price,msg){
   if(G.money<price){toast('No te alcanza el dinero');return;}
   const lot=lotFrom(h,'run',stName(h.sid));
   if(racersN()>=MAXRACERS){toast('Tu cuadra ya tiene '+MAXRACERS+' corredores. Vende, dona o retira alguno primero');return;}
   lot.br=stName(h.sid);lot.cond=h.cond||100;delete lot.price;delete lot.seller;delete lot.lot;
+  lot.earn=h.earn||0;lot.races=h.races||0;lot.wins=h.wins||0;if(h.si)lot.si=h.si;
+  let hall=null;{const v=vetCalc(h).filter(x=>x.g>=3&&x.inj)[0];if(v){const t=INJ.find(q=>q.id===v.inj);if(t){lot.inj={t:t.id,wk:Math.round(rnd(t.wk[0],t.wk[1])),tx:false,op:false,dx:false,rh:false,loss:null};hall=t.name;}}}
   addTx('Compra',lot,price,stName(h.sid));G.money-=price;pay(h.sid,price);
   G.horses.push(lot);const ix=G.rivalHorses.indexOf(h);if(ix>=0)G.rivalHorses.splice(ix,1);
   if(G.neg)delete G.neg[h.id];buildMap();misDone('b');save();closeSheet();render();
   toast(`${lot.name} ya es tuyo por ${fmt(price)}`);
   setTimeout(()=>toast(msg.replace(/[“”]/g,'')),1400);
+  if(hall)setTimeout(()=>toast('🩹 Llegó con '+hall.toLowerCase()+' (lo mostraban las radiografías)'),3200);
 }
 function offerGo(id){
   const h=G.rivalHorses.find(x=>x.id===id);if(!h){toast('Ese caballo ya no está disponible');closeSheet();return;}
@@ -4595,6 +4633,7 @@ function clickMain(e){
     case 'stable':stableSheet(+v);break;
     case 'offer':offerSheet(id);break;
     case 'offgo':offerGo(id);break;
+    case 'vetchk':vetDo(id);break;
     case 'offacc':{const h=(G.rivalHorses||[]).find(x=>x.id===id);if(!h)break;const n=negState(h);dealDone(h,n.cur,'“Un gusto hacer negocios.”');break;}
     case 'achvis':G.noAch=!G.noAch;if(G.noAch)ACHQ.length=0;save();render();achSheet();break;
     case 'pickmare':UI.mare=id;render();break;
