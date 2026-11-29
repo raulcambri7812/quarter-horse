@@ -445,7 +445,7 @@ function apt(D,dist){const x=Math.log(D/dist)/0.4;return Math.exp(-x*x);}
 /* ===== Staff, herrería y equipo ===== */
 const STAFF={
  T:[{id:'T0',name:'Entrenador de la casa',sk:50,fee:0},
-    {id:'T1',name:'Jesús Valderrama',sk:86,fee:30000},
+    {id:'T1',name:'Hugo Granados',sk:86,fee:30000},
     {id:'T2',name:'Ramiro Ibarra Cuevas',sk:78,fee:20000},
     {id:'T3',name:'Gustavo Peña Lozano',sk:70,fee:12000},
     {id:'T4',name:'Héctor Villaseñor',sk:62,fee:6000}],
@@ -813,10 +813,10 @@ function newGame(name,colors){
     horses:[],races:[],auction:[],news:[],records:{},stables:[],rivalHorses:[]};
   for(const D of DISTS)G.records[D]=Object.assign({week:0,you:false},SEED_RECORDS[D]);
   G.stables=RIVALS.map(r=>Object.assign({earn:0,wins:0,lvl:Math.round(62+rnd(-6,6))},r,{cash:250000}));G.lvlOff=0;G.lvlHist=[];G.rstuds=[];ensureRLabs();
-  for(let si=0;si<G.stables.length;si++)for(let k=0;k<8;k++)G.rivalHorses.push(mkRival(si));
-  applyStaffFees();buildMap();ensureRStuds();
+  G.rfair=1; /* todas las cuadras (rivales y tú) empiezan igual: $250,000 y sin caballos; ellas deciden qué comprar */
+  applyStaffFees();buildMap();ensureRLabs();
   G.races=genRaces();G.auction=genAuction().concat(genSelectLots(),genUSALots());snapPrices();
-  G.stables.forEach(st=>{st.cash=250000;});G.money=250000;
+  G.stables.forEach(st=>{st.cash=250000;});rivalStart();G.money=250000;
   save();
 }
 /* Caballos invitados: cuando los rivales ya completaron sus 20 carreras de la temporada, entran caballos de otras cuadras para completar los campos */
@@ -901,11 +901,34 @@ function pickStab(kind){
   let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<w.length;i++){r-=w[i];if(r<=0)return i;}return 0;
 }
 /* ---------- CAJA DE LAS CUADRAS RIVALES ---------- */
-const RIVFEE=0.5,RIVUPK=1,RIVNET=0.55,RIVOH=1100; /* neto del premio tras jinete, entrenador y gastos; costo fijo semanal por caballo */
+const RIVFEE=0.5,RIVUPK=1,RIVNET=0.55,RIVOH=800; /* neto del premio tras jinete, entrenador y gastos; costo fijo semanal por caballo */
 const CASH0=st=>Math.round((350000+(hs(st.name)%8)*120000)/1000)*1000;
 const stCash=st=>{if(st.cash==null)st.cash=CASH0(st);return st.cash;};
 function pay(si,x){const st=G.stables[si];if(!st||!isFinite(x))return;stCash(st);st.cash+=x;}
 const rivUpk=h=>{const v=horseValue(h);return 190+RIVOH+(isFinite(v)?Math.min(900,Math.round(v*0.001)):0);};
+/* Compra inicial de las cuadras rivales: cada una gasta su dinero según su perfil (criadora, compradora o corredora) */
+function rivAdopt(lot,si){const x=mkRival(si);G.rivalHorses.push(x);if(placeRival(lot,si,{slot:x})){const used=new Set(G.rivalHorses.filter(y=>y!==x).map(y=>y.name));let g=0;while(used.has(x.name)&&g++<50)x.name=genName(x.sex);return x;}G.rivalHorses.splice(G.rivalHorses.indexOf(x),1);return null;}
+function rivalStart(){
+  let pool=[];for(let i=0;i<8;i++)pool=pool.concat(genAuction());
+  const take=l=>{const i=pool.indexOf(l);if(i>=0)pool.splice(i,1);};
+  const order=G.stables.map((_,i)=>i).sort(()=>Math.random()-0.5);
+  for(const si of order){
+    const st=G.stables[si],pf=pfOf(si);let left=st.cash-30000,n=0;
+    if(pf==='crio'){
+      const sl=pool.filter(a=>a.lot==='stal'&&a.price<=left*0.45).sort((a,b)=>rating(b)/Math.sqrt(b.price)-rating(a)/Math.sqrt(a.price))[0];
+      if(sl){addRStud(si,sl);left-=sl.price;take(sl);}
+    }
+    while(n<7){
+      const f=pf==='comp'?0.5:pf==='corr'?0.28:0.35;
+      const c=pool.filter(a=>a.lot==='run'&&a.age>=8&&a.price<=left*f).sort((a,b)=>pf==='comp'?rating(b)-rating(a):((pf==='crio'&&b.sex==='H')-(pf==='crio'&&a.sex==='H'))||(rating(b)/Math.sqrt(b.price)-rating(a)/Math.sqrt(a.price)));
+      const lot=c[0];if(!lot)break;
+      if(!rivAdopt(lot,si))break;
+      left-=lot.price;take(lot);n++;
+    }
+    st.cash=Math.max(20000,left+30000);
+  }
+  buildMap();
+}
 function rivalEconomy(rep){
   /* gastos semanales y crisis */
   G.stables.forEach((st,si)=>{
@@ -926,12 +949,13 @@ function rivalEconomy(rep){
   let bought=0;
   const order=G.stables.map((_,i)=>i).sort(()=>Math.random()-0.5);
   for(const si of order){
-    if(bought>=2)break;const st=G.stables[si],pf=pfOf(si);
-    if(stCash(st)<250000)continue;
-    if(Math.random()>({comp:0.5,corr:0.35,crio:0.15})[pf])continue;
+    if(bought>=4)break;const st=G.stables[si],pf=pfOf(si);
+    const few=G.rivalHorses.filter(h=>h.sid===si&&!h.g).length<5;
+    if(stCash(st)<(few?45000:250000))continue;
+    if(!few&&Math.random()>({comp:0.5,corr:0.35,crio:0.15})[pf])continue;
     const mine=G.rivalHorses.filter(h=>h.sid===si&&!h.g).map(rating).sort((a,b)=>a-b),med=mine.length?mine[Math.floor(mine.length/2)]:55;
     const c=G.auction.filter(a=>a.lot==='run'&&a.price<=st.cash*0.3&&rating(a)>=med).sort((a,b)=>rating(b)/Math.max(1,b.price)-rating(a)/Math.max(1,a.price)||rating(b)-rating(a));
-    if(c[0]&&placeRival(c[0],si,{})){st.cash-=c[0].price;G.auction=G.auction.filter(x=>x!==c[0]);bought++;if(rep.news.length<14&&Math.random()<0.7)rep.news.push(`🔨 ${st.name} compra a ${c[0].name} en la Subasta Sierra Dorada MX por ${fmt(c[0].price)}`);}
+    if(c[0]&&(few?rivAdopt(c[0],si):placeRival(c[0],si,{}))){st.cash-=c[0].price;G.auction=G.auction.filter(x=>x!==c[0]);bought++;if(rep.news.length<14&&Math.random()<0.7)rep.news.push(`🔨 ${st.name} compra a ${c[0].name} en la Subasta Sierra Dorada MX por ${fmt(c[0].price)}`);}
     else if(pf==='crio'){const sl=G.auction.filter(a=>a.lot==='stal'&&a.price<=st.cash*0.35).sort((a,b)=>rating(b)-rating(a))[0];
       if(sl){addRStud(si,sl);st.cash-=sl.price;G.auction=G.auction.filter(x=>x!==sl);bought++;if(rep.news.length<14)rep.news.push(`🐎 ${st.name} compra al semental ${sl.name} por ${fmt(sl.price)}`);}}
   }
@@ -1067,6 +1091,7 @@ function ensureRLabs(){
 }
 function ensureRStuds(){
   ensureRLabs();
+  if(G.rfair)return;
   G.rstuds=G.rstuds||[];
   for(let si=0;si<G.stables.length;si++)if(!G.rstuds.some(x=>x.sid===si)){addRStud(si);if(Math.random()<0.5)addRStud(si);}
 }
@@ -1205,7 +1230,7 @@ function outReg(h,stName,x){
 }
 function placeRival(h,si,o){
   if(!((h.status==='race'||h.age<8)&&!h.preg))return false;
-  const slot=G.rivalHorses.filter(x=>x.sid===si).sort((a,b)=>((a.ex&&a.pin>0)?1:0)-((b.ex&&b.pin>0)?1:0)||rating(a)-rating(b))[0];
+  const slot=o.slot||G.rivalHorses.filter(x=>x.sid===si).sort((a,b)=>((a.ex&&a.pin>0)?1:0)-((b.ex&&b.pin>0)?1:0)||rating(a)-rating(b))[0];
   if(!slot)return false;
   Object.assign(slot,{name:h.name,sex:h.sex,coat:h.coat,speed:h.speed,start:h.start,stamina:h.stamina,dist:h.dist,age:h.age<8?104:h.age,cond:97,wins:h.wins||0,races:h.races||0,earn:h.earn||0,earnS:0,
     sireName:h.sireName||'—',damName:h.damName||'—',br:h.br,best:Object.assign({},h.best||{}),known:h.known,tw:h.tw?Object.assign({},h.tw):undefined,inj:null,sus:0,preg:null,fut:false,fq:undefined,
@@ -1419,7 +1444,7 @@ function errReport(e,where){
 }
 function errPanel(e){
   errReport(e,'pantalla '+UI.tab);const r=window.__err||{};
-  const rep='Quarter Horse V44 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
+  const rep='Quarter Horse V45 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
   const m=$('#main');if(!m)return;
   m.innerHTML=`<div class="card"><div class="h">⚠️ Esta pantalla tuvo un problema</div><div class="sub" style="margin:6px 0">Tu partida está a salvo. Puedes volver a la Cuadra o exportar un respaldo. Si se repite, copia el reporte y mándaselo a Claude.</div>
   <textarea readonly style="width:100%;height:110px;font-size:10px;border-radius:8px;padding:6px;box-sizing:border-box">${esc(rep)}</textarea>
