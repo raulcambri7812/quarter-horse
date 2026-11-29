@@ -192,10 +192,39 @@ html[data-theme=atardecer] .badge{background:#ecdcc0}html[data-theme=atardecer] 
    ============================================================ */
 const DISTS=[110,220,250,330,350,400,440];
 const BASE_T={110:6.15,220:11.6,250:13.2,330:16.7,350:17.7,400:19.9,440:21.9};
-/* Speed Index: índice de velocidad por carrera (como el de la ACM). Cada caballo conserva su mejor SI. */
-const siOf=(T,D)=>Math.max(0,Math.min(125,Math.round(((1.09-T/BASE_T[D])/0.11*100)*1.08)));
+/* Speed Index (como el de AQHA): 100 = tiempo estándar de la distancia (promedio con que se ganan los clásicos
+   graduados en las últimas 3 temporadas). Cada punto vale lo mismo en todas las distancias: 0.11% del tiempo base. */
+const SI_STD0={110:6.151,220:11.466,250:13.064,330:16.461,350:17.463,400:19.634,440:21.635},SI_K=0.8;
+const siStd=D=>(typeof G!=='undefined'&&G&&G.siStd&&G.siStd[D])||SI_STD0[D];
+const siPts=D=>0.0011*BASE_T[D]/SI_K;
+const siOf=(T,D)=>Math.max(0,Math.min(135,Math.round(100+(siStd(D)-T)/siPts(D))));
+const siGrade=v=>v>=100?'AAA+':v>=90?'AAA':v>=75?'AA':v>=60?'A':'';
+const siTag=v=>v?'SI '+v+(siGrade(v)?' '+siGrade(v):''):'';
+/* SI esperado de un caballo en su distancia ideal (para los que no han corrido aquí) */
+function siEst(h){const D=snapDist(h.dist||350),P=basePower(h,D);return siOf(BASE_T[D]*(1.055-0.11*P/100)+reactionOf(h),D);}
+const siMult=h=>(h&&h.si&&((h.races||0)>0||(h.wins||0)>0))?clamp(1+(h.si-90)*0.012,0.85,1.3):1;
+function siLog(D,T){G.siW=G.siW||{};const o=G.siW[D]=G.siW[D]||{t:0,n:0};o.t+=T;o.n++;}
+function siRoll(rep){
+  if(G.siS==null){G.siS=curSeason();return;}
+  if(G.siS===curSeason())return;
+  G.siHist=G.siHist||{};G.siStd=G.siStd||{};
+  for(const D of DISTS){const o=(G.siW||{})[D];if(o&&o.n>=3){const h=G.siHist[D]=(G.siHist[D]||[]).concat(o.t/o.n).slice(-3);
+    G.siStd[D]=+clamp(h.reduce((a,b)=>a+b,0)/h.length,SI_STD0[D]*0.98,SI_STD0[D]*1.02).toFixed(3);}}
+  G.siW={};G.siS=curSeason();
+  if(rep)rep.news.push('📏 Speed Index: nuevos tiempos estándar con los clásicos de las últimas temporadas ('+DISTS.map(D=>D+' yd '+siStd(D).toFixed(2)+' s').join(' · ')+')');
+}
+/* partidas anteriores: recalcula los SI con la escala nueva */
+function siMigrate(){
+  if((G.siv||0)>=3)return;
+  [G.horses,G.rivalHorses,G.auction,G.guests,G.rstuds].forEach(l=>(l||[]).forEach(h=>{
+    if(!h||!h.si)return;
+    const b=h.best&&Object.keys(h.best).filter(D=>BASE_T[D]&&h.best[D]>0);
+    h.si=b&&b.length?Math.max(...b.map(D=>siOf(h.best[D],+D))):Math.round(clamp(siEst(h)+rnd(-3,3),40,130));
+    h.siLast=h.si;}));
+  G.siv=3;
+}
 function recSI(h,T,D){const v=siOf(T,D);h.siLast=v;if(v>(h.si||0))h.si=v;return v;}
-const siShow=h=>h.si||Math.round(Math.max(40,Math.min(112,(h.speed*0.5+h.start*0.25+h.stamina*0.25)*1.08)));
+const siShow=h=>h.si||siEst(h);
 /* Laboratorio genético */
 const LAB=[{k:'speed',n:'Velocidad',ico:'⚡',base:360000,d:'Cada nivel suma +1.6 de velocidad a los potros que críes.'},
  {k:'start',n:'Arranque',ico:'🚀',base:310000,d:'Cada nivel suma +1.6 de arranque a los potros que críes.'},
@@ -611,7 +640,7 @@ function repMult(h){
   if(t)m+=(t.gp||0)*0.30+(t.clasico||0)*0.10+(t.cond||0)*0.04;
   else m+=Math.min(h.wins||0,20)*0.03;
   if(!(h.wins>0)){if((h.races||0)>=8)m*=0.75;else if((h.races||0)>=4)m*=0.85;}
-  return clamp(m*formMult(h),0.5,4.5);
+  return clamp(m*formMult(h)*siMult(h),0.5,5);
 }
 const horseValue=h=>Math.round(1350*Math.exp((rating(h)-50)/9)*repMult(h)/50)*50;
 
@@ -771,7 +800,7 @@ const breederOf=h=>h.br==='me'?G.name:(h.br||(h.sid!=null&&G.stables[h.sid]?stNa
 const nodeOf=x=>({n:x.name,s:x.ped?x.ped.s:null,d:x.ped?x.ped.d:null});
 function trim(n,k){return(!n||k<=0)?null:{n:n.n,s:trim(n.s,k-1),d:trim(n.d,k-1)};}
 function newGame(name,colors){
-  G={tut:{},siv:2,kids:{},trophies:[],staff:{T:{id:'T0',s:1},J:{id:'J0',s:1},F:{id:'F0',s:1}},nm2:1,priceIdx:[],tx:[],classics:[],sireW:{},name:name||'Cuadra Los Aztecas',colors:colors||{c1:SW[0],c2:SW[9]},money:100000,week:1,nid:1,rid:1,earnS:0,hall:[],
+  G={tut:{},siv:3,kids:{},trophies:[],staff:{T:{id:'T0',s:1},J:{id:'J0',s:1},F:{id:'F0',s:1}},nm2:1,priceIdx:[],tx:[],classics:[],sireW:{},name:name||'Cuadra Los Aztecas',colors:colors||{c1:SW[0],c2:SW[9]},money:100000,week:1,nid:1,rid:1,earnS:0,hall:[],
     horses:[],races:[],auction:[],news:[],records:{},stables:[],rivalHorses:[]};
   for(const D of DISTS)G.records[D]=Object.assign({week:0,you:false},SEED_RECORDS[D]);
   G.stables=RIVALS.map(r=>Object.assign({earn:0,wins:0},r));G.rstuds=[];ensureRLabs();
@@ -967,7 +996,7 @@ function genUSALots(){
     if(k==='foal')o.age=Math.floor(rnd(0,7));
     const h=mkHorse(o);
     h.ped={s:fakeSire(),d:fakePed(3,'H')};h.sireName=h.ped.s.n;h.damName=h.ped.d.n;
-    if(h.wins)h.si=Math.round(clamp(rating(h)*1.1+12+rnd(-2,4),75,118));
+    if(h.wins)h.si=Math.round(clamp(siEst(h)+rnd(-2,4),75,130));
     h.lot='usa';h.usaK=kk==='share'?'share':k;if(gp&&kk!=='share')h.usaWin=pick(USA_WINS);
     h.seller=pick(SELLERS_USA);
     h.price=usaPrice(h,k,gp);if(kk==='share'){h.price=Math.max(60000,Math.round(h.price*0.3/5000)*5000);h.usaWin=pick(USA_WINS);}
@@ -1322,7 +1351,7 @@ function errReport(e,where){
 }
 function errPanel(e){
   errReport(e,'pantalla '+UI.tab);const r=window.__err||{};
-  const rep='Quarter Horse V36 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
+  const rep='Quarter Horse V37 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
   const m=$('#main');if(!m)return;
   m.innerHTML=`<div class="card"><div class="h">⚠️ Esta pantalla tuvo un problema</div><div class="sub" style="margin:6px 0">Tu partida está a salvo. Puedes volver a la Cuadra o exportar un respaldo. Si se repite, copia el reporte y mándaselo a Claude.</div>
   <textarea readonly style="width:100%;height:110px;font-size:10px;border-radius:8px;padding:6px;box-sizing:border-box">${esc(rep)}</textarea>
@@ -1464,7 +1493,7 @@ function ventaPhoto(h){const age=h.age<8?'Potrillo':(h.age<104?'1 Año':Math.flo
 function horseCard(h){
   return `<div class="card tap" data-act="horse" data-id="${h.id}">${phHorse(h)}
     <div class="row"><span class="dot" style="background:${COAT_HEX[h.coat]}"></span><div class="h">${flg(h)} ${esc(h.name)}</div><span class="sub">${h.sex==='H'?'♀':'♂'}</span><span class="sp"></span>${status(h)}</div>
-    <div class="sub" style="margin:2px 0 4px">${ageText(h)} · ${idealTxt(h)} · Rating ${Math.round(rating(h))}${h.si?' · SI '+h.si:''}</div>
+    <div class="sub" style="margin:2px 0 4px">${ageText(h)} · ${idealTxt(h)} · Rating ${Math.round(rating(h))}${h.si?' · '+siTag(h.si):''}</div>
     ${statBars(h)}${bar('Condición',h.cond,'c')}${formLine(h)}<div class="sub" style="margin:2px 0 4px">Carreras esta temporada: <b>${h.rs||0}/${MAXRS}</b>${(h.rs||0)>=MAXRS?' · <span class="warn">límite alcanzado</span>':''}</div>
     <div class="sub" style="margin-top:6px">${h.races} carreras · ${h.wins} victorias${h.tw&&h.tw.gp?` (${h.tw.gp} Clásico${h.tw.gp>1?'s':''})`:''} · temporada ${fmt(h.earnS||0)} · total ${fmt(h.earn)}</div>
   </div>`;
@@ -1723,7 +1752,7 @@ function rCrianza(){
     const mare=H(UI.mare);const rel=mare&&related(mare,s);
     return `<div class="card tap ph2" data-act="picksire" data-id="${s.id}" style="${UI.sire===s.id?'outline:3px solid var(--gold)':''}">${phImg('semental',s.coat)}
       <div class="row"><span class="dot" style="background:${COAT_HEX[s.coat]}"></span><div class="h">${flg(s)} ${esc(s.name)}</div><span class="sp"></span><b>${fmt(sireCost(s))}</b></div>
-      <div class="sub">${idealTxt(s)} · Rating ${Math.round(rating(s))} · SI ${siShow(s)} ${isRS(s)?`· ${esc(stName(s.sid))} · demanda ${rsDemand(s)}`:''} ${rel?'· <span class="warn">Parentesco</span>':''}${sirePrestige(s.name)>1&&s.status!=='retired'?` · <b style="color:#9a6a00">📰 ×${sirePrestige(s.name).toFixed(2)} hijos ganadores</b>`:''}</div>${(()=>{const mk=G.horses.filter(x=>x.sireName===s.name&&x.id!==s.id);const tk=topKids(s.name,3);
+      <div class="sub">${idealTxt(s)} · Rating ${Math.round(rating(s))} · ${siTag(siShow(s))} ${isRS(s)?`· ${esc(stName(s.sid))} · demanda ${rsDemand(s)}`:''} ${rel?'· <span class="warn">Parentesco</span>':''}${sirePrestige(s.name)>1&&s.status!=='retired'?` · <b style="color:#9a6a00">📰 ×${sirePrestige(s.name).toFixed(2)} hijos ganadores</b>`:''}</div>${(()=>{const mk=G.horses.filter(x=>x.sireName===s.name&&x.id!==s.id);const tk=topKids(s.name,3);
         return `<div class="sub" style="margin-top:4px">${mk.length?`🐴 Tus hijos (${mk.length}): <b>${esc(mk.slice(0,4).map(x=>x.name).join(', '))}</b>${mk.length>4?'…':''}<br>`:''}${tk.length?`🏇 Mejores hijos en pista: ${tk.map(k=>`<b>${esc(k.n)}</b> (${fmt(kSe(k))} esta temp.)`).join(', ')}`:'Sus hijos aún no han corrido.'}</div><button class="btn ghost sm" style="margin-top:6px" data-act="kids" data-v="${esc(s.name)}">🏇 Ver todos sus hijos</button>`;})()}</div>`;}).join('');
 
   h+='<div class="title">3 · Resultado esperado</div>'+predictionHTML();
@@ -1809,7 +1838,7 @@ function rMercado(){
     h+=`<div class="chips"><span class="sub" style="align-self:center">Ordenar por precio:</span><button class="chip ${UI.asort==='asc'?'on':''}" data-act="asort" data-v="asc">Menor a mayor ↑</button><button class="chip ${UI.asort==='desc'?'on':''}" data-act="asort" data-v="desc">Mayor a menor ↓</button></div>`;
     h+=aSort(G.auction.filter(a=>(flt==='all'||a.lot===flt)&&(flt!=='usa'||(UI.usak||'all')==='all'||a.usaK===UI.usak))).map(a=>`<div class="card ph2">${phImg((['foal','fut','sel'].includes(a.lot)||(a.lot==='usa'&&a.usaK==='foal'))?'potro':(a.lot==='stal'||(a.lot==='usa'&&a.usaK==='stal'))?'semental':(a.lot==='mare'||(a.lot==='usa'&&a.usaK==='mare'))?'yegua':'cuadra',a.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[a.coat]}"></span><div class="h">${flg(a)} ${esc(a.name)}</div><span class="sub">${a.sex==='H'?'♀':'♂'}</span><span class="sp"></span><b>${fmt(a.price)}</b></div>
       <div class="row" style="margin:4px 0"><span class="badge ${a.lot==='stal'||a.lot==='mare'||a.lot==='sel'||a.lot==='usa'?'k':(a.lot==='foal'||a.lot==='fut')?'y':'g'}">${a.lot==='usa'?'🇺🇸 Heritage Place · '+({stal:'Semental',mare:'Yegua de cría',share:'Parte de sindicato (25%)',foal:'Potro recién nacido',run:'Corredor'}[a.usaK]||(a.status==='race'?'Corredor':'Caballo')):(LOT_LABEL[a.lot]||'Corredor')}</span></div>
-      <div class="sub" style="margin:2px 0 4px">${ageText(a)} · ${idealTxt(a)} · Rating ${Math.round(rating(a))}${a.si?' · SI '+a.si:''}${a.status==='retired'?` · ${a.races} carreras, ${a.wins} victorias`:''}<br>${a.usaWin?`<br>🏆 Ganador del <b>${a.usaWin}</b> (EE.UU.)`:''}<br>Consigna: ${esc(a.seller)} · Padres: ${esc(a.sireName)} × ${esc(a.damName)}</div>${statBars(a)}
+      <div class="sub" style="margin:2px 0 4px">${ageText(a)} · ${idealTxt(a)} · Rating ${Math.round(rating(a))}${a.si?' · '+siTag(a.si):''}${a.status==='retired'?` · ${a.races} carreras, ${a.wins} victorias`:''}<br>${a.usaWin?`<br>🏆 Ganador del <b>${a.usaWin}</b> (EE.UU.)`:''}<br>Consigna: ${esc(a.seller)} · Padres: ${esc(a.sireName)} × ${esc(a.damName)}</div>${statBars(a)}
       <button class="btn gold" data-act="buy" data-id="${a.id}" ${G.money<a.price?'disabled':''}>Comprar</button></div>`).join('')+'<button class="btn ghost" data-act="history">📈 Historial de precios y ventas</button>'||'<div class="empty">Sin lotes de este tipo esta semana.</div>';
     return h;
   }
@@ -1826,7 +1855,7 @@ function rMercado(){
       h+=`<div class="title">${silk(st.c1,st.c2)} ${esc(st.name)} <span class="badge k">${PF[pfOf(si)][0]} ${PF[pfOf(si)][1]}</span> <span class="badge ${stCash(st)<80000?'r':'g'}">💵 ${fmt(Math.round(stCash(st)/1000)*1000)}</span>${st.brk?` <span class="badge y">🏦 ×${st.brk}</span>`:''}</div>`;
       if(!ls.length)h+='<div class="sub">Sin sementales por ahora.</div>';
       h+=ls.map(s=>{const sold=(s.bk||0)>=RS_CAP;const mi=G.myShares&&G.myShares[s.id];return `<div class="card ph2">${phImg('semental',s.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[s.coat]}"></span><div class="h">${flg(s)} ${esc(s.name)}</div>${s.syn?'<span class="badge k">🤝 Sindicato</span>':''}<span class="sp"></span><b>${fmt(sireCost(s))}</b></div>
-        <div class="sub" style="margin:2px 0 4px">Ideal ${dRound(s.dist)} yd · Rating ${Math.round(rating(s))} · SI ${siShow(s)} · ${s.wins} victorias · demanda <b>${rsDemand(s)}</b> (${s.bk||0}/${RS_CAP} yeguas) · + ${fmt(VET_BREED)} veterinario</div>${statBars(s)}
+        <div class="sub" style="margin:2px 0 4px">Ideal ${dRound(s.dist)} yd · Rating ${Math.round(rating(s))} · ${siTag(siShow(s))} · ${s.wins} victorias · demanda <b>${rsDemand(s)}</b> (${s.bk||0}/${RS_CAP} yeguas) · + ${fmt(VET_BREED)} veterinario</div>${statBars(s)}
         ${s.syn?`<div class="sub">Socios: ${s.syn.map(i=>esc(G.stables[i].name)).join(', ')}${mi?' y <b>tú</b>':''}${mi?` · tus 2 servicios gratis: ${Math.max(0,2-((synUse(s)||{}).un||0))}/2, extras a mitad de precio`:''}</div>`:''}${(s.synOpen&&!mi)?`<button class="btn gold" style="margin:4px 0" data-act="buyshare" data-id="${s.id}">🤝 Comprar 25% del sindicato · ${fmt(s.synPrice||synPrice(s))}<br><small>precio fijado por ${esc(stName(s.sid))}</small></button>`:''}<div class="row" style="gap:6px"><button class="btn" style="flex:2" data-act="crosswith" data-id="${s.id}" data-leg="2" ${sold?'disabled':''}>${sold?'Agotado':'Cruzar con una de mis yeguas'}</button><button class="btn ghost" style="flex:1" data-act="kids" data-v="${esc(s.name)}">🏇 Hijos</button></div></div>`;}).join('');
     });
     return h;
@@ -1834,7 +1863,7 @@ function rMercado(){
   if(UI.mtab==='leg'){
     h+=`<div class="note">🧬 <b>Genética</b>: pagas una sola vez por una línea y se aplica a todos tus futuros potros (no hay cruza directa con leyendas). Línea de leyenda: efecto fuerte y distancia heredada. Línea local: más barata y de efecto menor. Espacios activos: <b>${(G.gen&&G.gen.act.length)||0}/${genSlots()}</b> (suben con el laboratorio).</div>`;
     const gl=(l,title)=>`<div class="title">${title}</div>`+l.map(sx=>{const own=G.gen&&G.gen.own.some(x=>x.id===sx.id),c=genCost(sx);return `<div class="card ph2">${phImg('semental',sx.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[sx.coat]}"></span><div class="h">${flg(sx)} ${esc(sx.name)}</div>${sx.legend?`<span class="badge k">${sx.cat||'Leyenda'}</span>`:`<span class="badge">${sx.o==='us'?'🇺🇸 EE.UU.':'🇲🇽 México'}</span>`}<span class="sp"></span><b>${fmt(c)}</b></div>
-      <div class="sub" style="margin:2px 0 4px">Ideal ${sx.dist} yd · Rating ${Math.round(rating(sx))} · SI ${siShow(sx)}</div>${sx.bio?`<div class="sub" style="margin-bottom:4px">${esc(sx.bio)}</div>`:''}${statBars(sx)}
+      <div class="sub" style="margin:2px 0 4px">Ideal ${sx.dist} yd · Rating ${Math.round(rating(sx))} · ${siTag(siShow(sx))}</div>${sx.bio?`<div class="sub" style="margin-bottom:4px">${esc(sx.bio)}</div>`:''}${statBars(sx)}
       ${own?'<button class="btn ghost" disabled>✅ Línea ya comprada</button>':`<button class="btn ${sx.legend?'gold':''}" data-act="buygen" data-id="${sx.id}" ${G.money<c?'disabled':''}>🧬 Comprar genética</button>`}${sx.legend?`<button class="btn ghost" data-act="kids" data-v="${esc(sx.name)}">🏇 Hijos</button>`:''}</div>`;}).join('');
     h+=gl(studs(),'Locales · temporada '+curSeason())+gl(LEGENDS,'Leyendas');
     return h;
@@ -1843,7 +1872,7 @@ function rMercado(){
   if(UI.mtab==='studs')h+=`<div class="note">Roster de la <b>temporada ${curSeason()}</b>: sementales de 🇲🇽 México y 🇺🇸 Estados Unidos. Cada temporada llegan otros sementales, con otros valores. Para mejorar de verdad a tus potros invierte en <b>🧬 genética</b>.</div>`;
   if(false)h+='<div class="note">⭐ Los grandes del cuarto de milla, pura sangre que dieron servicio al cuarto de milla y sementales actuales e históricos. Hechos históricos de cada caballo; los atributos y la distancia ideal en el juego son estimados. Cada servicio cuesta una fortuna.</div>';
   h+=list.map(s=>`<div class="card ph2">${phImg('semental',s.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[s.coat]}"></span><div class="h">${flg(s)} ${esc(s.name)}</div>${s.legend?`<span class="badge k">${s.cat||'Leyenda'}</span>`:''}<span class="sp"></span><b>${fmt(sireCost(s))}</b></div>
-    <div class="sub" style="margin:2px 0 4px">Ideal ${s.dist} yd · Rating ${Math.round(rating(s))} · SI ${siShow(s)} · costo por servicio (+ ${fmt(VET_BREED)} veterinario oficial)</div>${s.bio?`<div class="sub" style="margin-bottom:4px;color:#4a3c20">${esc(s.bio)}</div>`:''}${statBars(s)}
+    <div class="sub" style="margin:2px 0 4px">Ideal ${s.dist} yd · Rating ${Math.round(rating(s))} · ${siTag(siShow(s))} · costo por servicio (+ ${fmt(VET_BREED)} veterinario oficial)</div>${s.bio?`<div class="sub" style="margin-bottom:4px;color:#4a3c20">${esc(s.bio)}</div>`:''}${statBars(s)}
     ${topKids(s.name,1).length?`<div class="sub" style="margin-bottom:4px">🏇 Mejor hijo: <b>${esc(topKids(s.name,1)[0].n)}</b> · ${fmt(kSe(topKids(s.name,1)[0]))} esta temporada</div>`:''}
     <div class="row" style="gap:6px"><button class="btn" style="flex:2" data-act="crosswith" data-id="${s.id}" data-leg="0">Cruzar con una de mis yeguas</button><button class="btn ghost" style="flex:1" data-act="kids" data-v="${esc(s.name)}">🏇 Hijos</button></div></div>`).join('');
   return h;
@@ -1856,7 +1885,7 @@ function kidInfo(name){
   const st=live?stName(live.sid):(e?e.st:(k?k.st:'—'));
   let s=`<h3>${(k&&k.gp>0)||(e&&e.gp>0)?'🏆 ':''}${esc(name)} <small class="sub">${((live&&live.sex)||(e&&e.sx)||(k&&k.sx))==='H'?'♀':'♂'}</small></h3><div class="sub">Cuadra actual: <b>${esc(st)}</b>${e?` · ${e.bred?'criado por ti':'vendido por ti'} en la temporada ${e.s0}`:''}</div>`;
   if(live){
-    s+=`<div class="sub" style="margin:4px 0">${ageText(live)} · ${idealTxt(live)} · Rating ${Math.round(rating(live))}${live.si?' · SI '+live.si:''}${live.inj?' · 🩹 lesionado':''}${live.status==='retired'?vigTxt(live):''}${live.lost?' · 📉 secuelas −'+live.lost+' pts':''}${(live.rest||0)>0?' · 😌 descansando':''}</div>`+statBars(live)+formLine(live)+(live.gl&&live.gl.length?`<div class="sub" style="margin-top:4px">🧬 Línea genética: <b>${live.gl.map(esc).join(', ')}</b></div>`:'');
+    s+=`<div class="sub" style="margin:4px 0">${ageText(live)} · ${idealTxt(live)} · Rating ${Math.round(rating(live))}${live.si?' · '+siTag(live.si):''}${live.inj?' · 🩹 lesionado':''}${live.status==='retired'?vigTxt(live):''}${live.lost?' · 📉 secuelas −'+live.lost+' pts':''}${(live.rest||0)>0?' · 😌 descansando':''}</div>`+statBars(live)+formLine(live)+(live.gl&&live.gl.length?`<div class="sub" style="margin-top:4px">🧬 Línea genética: <b>${live.gl.map(esc).join(', ')}</b></div>`:'');
     s+=`<div class="kv"><span>Carreras esta temporada</span><b>${live.rs||0} / ${MAXRS}</b></div><div class="kv"><span>Ganado esta temporada</span><b>${fmt(live.earnS||0)}</b></div>`;
     s+=`<div class="kv"><span>Carrera total</span><b>${live.races||0} carreras · ${live.wins||0} 🥇 · ${fmt(live.earn||0)}</b></div>`;
     if(live.tw&&live.tw.gp)s+=`<div class="kv"><span>Clásicos ganados</span><b>🏆 ${live.tw.gp}</b></div>`;
@@ -1950,7 +1979,7 @@ function showHorse(id){
   <div class="kv"><span>Madre</span><b>${esc(h.damName)}</b></div>
   <div class="kv"><span>Reputación (afecta el precio)</span><b>×${repMult(h).toFixed(2)}</b></div>
   <div class="kv"><span>Victorias: Clásicos / Allowance / Maiden</span><b>${h.tw?h.tw.gp||0:0} / ${h.tw?h.tw.clasico||0:0} / ${h.tw?h.tw.cond||0:0}</b></div>
-  <div class="kv"><span>Speed Index (mejor)</span><b>${h.si?h.si+' <small>· última '+(h.siLast||h.si)+'</small>':'sin correr'}</b></div>
+  <div class="kv"><span>Speed Index (mejor)<br><small class="sub">100 = tiempo de clásico · AA 75–89 · AAA 90–99 · AAA+ 100+</small></span><b>${h.si?siTag(h.si)+' <small>· última '+(h.siLast||h.si)+'</small>':'sin correr'}</b></div>
   <div class="kv"><span>Valor de mercado</span><b>${fmt(val)}</b></div>`;
   if(h.sex==='H'&&h.status==='retired')s+=momKidsHTML(h);
   if(h.inj)s+=`<div class="title" style="color:var(--muted)">Clínica veterinaria · ${VET}</div>`+injHTML(h,false);
@@ -2737,6 +2766,7 @@ function finishRace(){
   const {r,ents}=RACE;
   const D=r.D;
   const res=[...ents].sort((a,b)=>a.T-b.T);
+  if(r.tier==='gp')siLog(D,res[0].T);
   res.forEach(e=>{e.si=recSI(e.h,e.T,D);});
   try{addChron(r,res);}catch(_){}
   const mines=[];res.forEach((e,i)=>{if(e.you)mines.push({e,i});});
@@ -2793,7 +2823,7 @@ function finishRace(){
   const ord=['1º','2º','3º','4º','5º','6º','7º','8º','9º','10º'];
   $('#rRes').innerHTML=`<div class="res">${winnerCircle(res.find(e=>!e.caught),r)}<div class="row"><h3>${mines.length>1?(mines.some(o=>o.i===0)?'🏆 ¡Victoria! · ':'')+'Tus caballos: '+mines.map(o=>ord[o.i]).join(' y '):mine===0?'🏆 ¡Victoria!':'Terminaste en el '+ord[mine]}</h3><span class="sp"></span><b style="color:${prize?'#1c5a35':'#8c261b'}">${prize?'+'+fmt(prize):'Sin premio'}</b></div>
     ${claimedMsg}${banners.map(b=>`<div class="recban">⏱ ¡NUEVO RÉCORD DE PISTA ${D} yd! ${b.t.toFixed(2)} s · ${esc(b.h)}${b.you?' ⭐':''}</div>`).join('')}
-    ${res.map((e,i)=>`<div class="pos ${e.you?'you':''}"><b>${i+1}</b><span><span class="pn" style="background:${POST[e.lane].bg};color:${POST[e.lane].fg}">${e.lane+1}</span> ${silk(e.c1,e.c2)} ${esc(e.h.name)}<small>${esc(e.stable)}</small></span><span style="text-align:right"><b>${e.T.toFixed(2)} s · SI ${e.si}</b>${i?`<small>+${(e.T-lead).toFixed(2)}</small>`:'<small>ganador</small>'}</span></div>`).join('')}
+    ${res.map((e,i)=>`<div class="pos ${e.you?'you':''}"><b>${i+1}</b><span><span class="pn" style="background:${POST[e.lane].bg};color:${POST[e.lane].fg}">${e.lane+1}</span> ${silk(e.c1,e.c2)} ${esc(e.h.name)}<small>${esc(e.stable)}</small></span><span style="text-align:right"><b>${e.T.toFixed(2)} s · ${siTag(e.si)}</b>${i?`<small>+${(e.T-lead).toFixed(2)}</small>`:'<small>ganador</small>'}</span></div>`).join('')}
     <button class="btn" id="rReplay" data-act="replay">🔁 Ver repetición en cámara lenta</button><button class="btn gold" data-act="endrace">Continuar</button></div>`;
   render();
 }
@@ -3006,6 +3036,7 @@ function achSheet(){
 /* se llama al final de cada semana */
 function weekExtras(rep){
   progCheck();
+  try{siRoll(rep);}catch(e){}
   if(G.goals&&G.goals.s!==curSeason()){const gl=G.goals,nd=gl.list.filter(g=>g.done).length;
     rep.news.unshift(`🎯 Metas de la temporada ${gl.s}: cumpliste ${nd} de ${gl.list.length}. ¡Ya tienes metas nuevas!`);newGoals();}
   G.bornS=(G.bornS||0)+rep.births.length;G.stat.born=(G.stat.born||0)+rep.births.length;
@@ -3077,6 +3108,7 @@ function weekReport(){
     res=res.filter(o=>!o.caught);
     if(res.length<6){pickField(r.D,r.target,6-res.length,res.map(o=>o.h.id),r).forEach(id=>{const x=RH(id);if(x)res.push({h:x,T:raceTime(x,r.D)});});res.sort((a,b)=>a.T-b.T);}
     if(!res.length)continue;
+    if(r.tier==='gp')siLog(r.D,res[0].T);
     res.forEach((o,i)=>{
       recSI(o.h,o.T,r.D);awardRival(o.h,i,r,o.T,res.length);rivalInjury(o.h,rep,r.D);
       const sn=stName(o.h.sid);
@@ -4209,7 +4241,7 @@ function svCard(h){
   <div class="kv"><span>Padre</span><b>${esc(h.sireName)}</b></div>
   <div class="kv"><span>Madre</span><b>${esc(h.damName)}</b></div>
   <div class="kv"><span>Victorias: Clásicos / Allowance / Maiden</span><b>${h.tw?h.tw.gp||0:0} / ${h.tw?h.tw.clasico||0:0} / ${h.tw?h.tw.cond||0:0}</b></div>
-  <div class="kv"><span>Speed Index (mejor)</span><b>${h.si?h.si+' <small>· última '+(h.siLast||h.si)+'</small>':'sin correr'}</b></div>
+  <div class="kv"><span>Speed Index (mejor)<br><small class="sub">100 = tiempo de clásico · AA 75–89 · AAA 90–99 · AAA+ 100+</small></span><b>${h.si?siTag(h.si)+' <small>· última '+(h.siLast||h.si)+'</small>':'sin correr'}</b></div>
   <div class="kv"><span>Valor de mercado</span><b>${fmt(horseValue(h))}</b></div>${inj}`;
 }
 function rEntre(){
@@ -4470,6 +4502,7 @@ G.rivalHorses.forEach(h=>{if(!h.damName)h.damName=genName('H',true);});G.rivalHo
   try{const old=G.races.some(r=>!r.ran&&!r.fut&&!r.cc&&!r.aaf&&!r.aafq&&!r.deb&&!r.tow&&((r.tier==='clasico'&&!r.al)||(r.tier==='cond'&&!/^Maiden/.test(r.name))||(r.tier==='gp'&&!r.gp3&&!r.gp2)));
     if(old){const keep=G.races.filter(r=>r.fut||r.cc||r.aaf||r.aafq||r.deb||r.tow);G.races=keep.concat(genRaces());
       if(typeof swk==='function'&&swk()%3===0&&!G.races.some(r=>r.deb)){const yg=G.rivalHorses.filter(h=>h.age>=8&&h.age<=156&&!h.inj&&!h.sus).sort((a,b)=>a.age-b.age).slice(0,9);G.races.unshift({id:'deb'+G.week,D:220,tier:'clasico',deb:true,name:'Futurity de Debutantes · 220 yd',bias:0,purse:150000,fee:3500,target:60,field:yg.map(h=>h.id),ran:false});}}}catch(e){}
+  try{siMigrate();}catch(e){}
   render();}
 else{newGame();render();setupSheet({first:true,name:G.name});}
 </script>
