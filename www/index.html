@@ -108,6 +108,7 @@ input[type=text]{color:#21190f;-webkit-text-fill-color:#21190f;caret-color:#2119
 .pos:last-child{border:0}
 .pos.you{background:#fff3cc;margin:0 -6px;padding:6px;border-radius:8px}
 .pos small{display:block;color:var(--muted);font-size:11px;line-height:1.1}
+.rcall{min-height:40px;margin-top:8px;padding:8px 12px;border-radius:10px;background:rgba(0,0,0,.45);border-left:4px solid var(--gold2);color:#fff6d8;font:600 15px/1.3 'Source Sans 3',sans-serif}.rcall:empty{visibility:hidden}.rcall.pop{animation:rcpop .35s ease-out}@keyframes rcpop{from{opacity:.2;transform:translateY(4px)}to{opacity:1;transform:none}}
 .recban{background:#2a2118;color:#f0d28a;border-radius:10px;padding:8px 10px;margin:8px 0;font:700 14px 'Oswald';letter-spacing:.04em;text-align:center}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + var(--sab));background:#1b1305;color:#fff;border:1px solid var(--gold);padding:10px 14px;border-radius:12px;font-size:14px;z-index:60;max-width:90%;text-align:center}
 .pill{font:700 12px 'Source Sans 3';color:#1c5a35}
@@ -176,9 +177,10 @@ html[data-theme=atardecer] .badge{background:#ecdcc0}html[data-theme=atardecer] 
 <div id="sheet" class="sheet hidden"><div class="sheet-bg" data-act="close"></div><div class="sheet-body" id="sheetBody"></div></div>
 
 <div id="race" class="race hidden">
-  <div class="row"><h2 id="rTitle">Carrera</h2><span class="sp"></span><button class="btn sm ghost" id="rZm" data-act="rzoom" data-v="-1" title="Alejar">➖</button><button class="btn sm ghost" id="rZp" data-act="rzoom" data-v="1" title="Acercar" style="margin-left:4px">➕</button><button class="btn sm ghost" id="rMute" data-act="mute" style="margin-left:6px">🔊</button><button class="btn sm ghost" id="rSkip" data-act="skip" style="margin-left:6px">Saltar ⏭</button></div>
+  <div class="row"><h2 id="rTitle">Carrera</h2><span class="sp"></span><button class="btn sm ghost" id="rZm" data-act="rzoom" data-v="-1" title="Alejar">➖</button><button class="btn sm ghost" id="rZp" data-act="rzoom" data-v="1" title="Acercar" style="margin-left:4px">➕</button><button class="btn sm ghost" id="rMute" data-act="mute" style="margin-left:6px">🔊</button><button class="btn sm ghost" id="rCam" data-act="rcam" style="margin-left:4px" title="Cámara: líder o tu caballo">🎥1º</button><button class="btn sm ghost" id="rSkip" data-act="skip" style="margin-left:6px">Saltar ⏭</button></div>
   <div class="sub" id="rSub" style="color:#9cc2a8;margin-bottom:6px"></div>
   <div id="rWrap" style="position:relative"><canvas id="cv"></canvas><div class="clock" id="rClock">0.00</div><div class="big" id="rBig"></div></div>
+  <div class="rcall" id="rCall"></div>
   <div class="live" id="rLive"></div>
   <div id="rRes"></div>
 </div>
@@ -543,7 +545,7 @@ function gearHTML(h){
   <button class="btn sm ${h.blk?'gold':'ghost'}" data-act="blink" data-id="${h.id}">${h.blk?'Blinkers puestos · quitar':'Sin blinkers · poner'}</button>`;
   return s;
 }
-function peff(h,D,cond){if(cond==null)cond=h.cond;cond=Math.min(100,cond+(h.cb||0));return basePower(h,D)*(0.72+0.28*apt(D,h.dist))*(0.85+0.15*cond/100)+(h.medBoost||0)+(h.dopeBoost||0)+((h.tuneD===D&&G.week-(h.tuneWk||0)<=1)?1.6:0)+gearBonus(h);}
+function peff(h,D,cond){if(cond==null)cond=h.cond;cond=Math.min(100,cond+(h.cb||0));return basePower(h,D)*(0.72+0.28*apt(D,h.dist))*(0.85+0.15*cond/100)+(h.medBoost||0)+(h.dopeBoost||0)+(h.jkB||0)+((h.tuneD===D&&G.week-(h.tuneWk||0)<=1)?1.6:0)+gearBonus(h);}
 function rating(h){return basePower(h,clamp(h.dist,110,440));}
 function reactionOf(h){return 0.12+(100-h.start)/100*0.30;}
 function raceTime(h,D,noise){
@@ -677,7 +679,7 @@ let G=null;
 let RHM={};
 let UI={tab:'cuadra',dist:440,mtab:'sub',stype:'mkt',mare:null,sire:null};
 const $=s=>document.querySelector(s);
-function save(){try{localStorage.setItem(KEY,JSON.stringify(G));}catch(e){}}
+function save(){try{progCheck();}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(G));}catch(e){}}
 const NAME_MAP=[[/All American(?!s)/g,'All Americas'],[/Dash For Cash/g,'Dash For Coin'],[/Rainbow Futurity/g,'Futurity Sierra Madre'],[/AQHA/g,'ACM'],[/First Down Dash/g,'First Round Dash'],[/Kiss My Hocks/g,'Kiss My Heels'],[/Go Man Go/g,'Go Mano Go'],[/Easy Jet/g,'Easy Jolt'],[/Corona Cartel/g,'Corona Carmesí'],[/Beduino/g,'Bedoyo'],[/Zevi(?!\w)/g,'Zevo'],[/Power Jam/g,'Power Jem'],[/Three Bars/g,'Three Beams'],[/Top Deck/g,'Top Dock'],[/Favorite Trick/g,'Favorite Treat'],[/Hennessy/g,'Henley'],[/Favorite Cartel/g,'Favorite Cadet'],[/Apollitical Jess/g,'Apolitical Jay'],[/Mr Jess Perry/g,'Mr Jay Perrin'],[/Flying Cowboy 123/g,'Flying Cowboy 321'],[/Walk Thru Fire/g,'Walk Thru Flame'],[/Dash Ta Fame/g,'Dash Ta Glory'],[/FDD Dynasty/g,'FRD Dynasty'],[/Valiant Hero(?!n)/g,'Valiant Heron'],[/Good Reason SA/g,'Good Reason MX'],[/Rocket Wrangler/g,'Rocket Wrestler'],[/Find A Buyer/g,'Find A Bidder'],[/Heritage Place Futurity \(EE\.UU\.\)/g,'Heritage Plains Futurity (EE.UU.)'],[/Heritage Place Futurity/g,'Futurity Sierra Dorada'],[/Consignación Heritage Place/g,'Consignación Sierra Dorada MX'],[/Heritage Place México/g,'Subasta Sierra Dorada MX'],[/Heritage Place USA/g,'Heritage Plains USA'],[/en Heritage Place/g,'en la Subasta Sierra Dorada MX'],[/Heritage Place/g,'Subasta Sierra Dorada MX'],[/Super Selecta USA/g,'Heritage Place USA'],[/Super Selecta \(Estados Unidos\)/g,'Subasta Heritage Place (Estados Unidos)'],[/Super Selecta/g,'Heritage Place'],[/Dash For Coin Futurity/g,'Futurity Relámpago Dorado'],[/Raindrop Futurity/g,'Futurity Sierra Madre'],[/All Americas Futurity/g,'Gran Futurity de las Américas'],[/el All Americas/g,'la Gran Futurity de las Américas'],[/Clásico ACM/g,'Clásico Nacional'],[/Salón de la Fama de la ACM/g,'Salón de la Fama'],[/Keeneland Selecta/g,'Bluegrass Selecta'],[/Lazy E Ranch/g,'Lazy Elm Ranch'],[/Los Alamitos Million Futurity/g,'Heritage Million Futurity'],[/Los Alamitos Sale/g,'Pacific Alamos Sale'],[/Remington Park Sale/g,'Red Plains Park Sale'],[/Ruidoso Select/g,'Sierra Blanca Select'],[/Texas Classic Futurity/g,'Lone Star Classic Futurity'],[/West Texas Futurity/g,'Panhandle Futurity'],[/Oklahoma Futurity/g,'Sooner State Futurity'],[/Ruidoso Derby/g,'Sierra Blanca Derby'],[/Bank of America Challenge/g,'Frontier Bank Challenge'],[/Clásico Sunland/g,'Clásico Sol del Desierto'],[/Clásico Lone Star/g,'Clásico Estrella Solitaria'],[/Clásico Remington/g,'Clásico Parque Rojo'],[/Derby Los Alamitos/g,'Derby Álamos Dorados'],[/Allowance Los Alamitos/g,'Allowance Álamos Dorados'],[/Allowance Remington/g,'Allowance Parque Rojo'],[/Allowance Lone Star/g,'Allowance Estrella Solitaria'],[/Reclamación Sunland/g,'Reclamación Sol del Desierto'],[/José de Jesús Valdivia/g,'Jesús Valderrama'],[/Manuel Zavala(?!eta)/g,'Manuel Zavaleta']];
 function load(){try{let s=localStorage.getItem(KEY);if(!s)return null;for(const [a,b] of NAME_MAP)s=s.replace(a,b);return JSON.parse(s);}catch(e){return null;}}
 function buildMap(){RHM={};for(const h of G.rivalHorses)RHM[h.id]=h;for(const h of (G.guests||[]))RHM[h.id]=h;}
@@ -1125,8 +1127,8 @@ function placeRival(h,si,o){
   if(o.exFrom===G.name)outReg(h,G.stables[si].name);
   return true;
 }
-function sellTo(h){
-  const si=Math.floor(Math.random()*G.stables.length);
+function sellTo(h,si0){
+  const si=si0!=null&&G.stables[si0]?si0:Math.floor(Math.random()*G.stables.length);
   if(!placeRival(h,si,{exFrom:G.name})){
     /* yeguas de cría y sementales también se siguen: la yegua cría en su nueva cuadra y el semental queda a servicio */
     const kind=h.sex==='M'?'semental':'yegua de cría';
@@ -1276,7 +1278,7 @@ function errReport(e,where){
 }
 function errPanel(e){
   errReport(e,'pantalla '+UI.tab);const r=window.__err||{};
-  const rep='Quarter Horse V31 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
+  const rep='Quarter Horse V34 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
   const m=$('#main');if(!m)return;
   m.innerHTML=`<div class="card"><div class="h">⚠️ Esta pantalla tuvo un problema</div><div class="sub" style="margin:6px 0">Tu partida está a salvo. Puedes volver a la Cuadra o exportar un respaldo. Si se repite, copia el reporte y mándaselo a Claude.</div>
   <textarea readonly style="width:100%;height:110px;font-size:10px;border-radius:8px;padding:6px;box-sizing:border-box">${esc(rep)}</textarea>
@@ -1601,7 +1603,7 @@ function rCuadra(){
   const order={race:0,retired:1};
   const hs=G.horses.filter(h=>!inRanch(h)).sort((a,b)=>(isFoal(a)-isFoal(b))||(order[a.status]-order[b.status])||(rating(b)-rating(a)));
   const upkeep=G.horses.reduce((s,h)=>s+upkOf(h),0);
-  let h=misHTML()+`<div class="note">Gasto semanal: <b>${fmt(upkeep)} USD</b> · Corredores <b>${racersN()}/${MAXRACERS}</b> · ${G.horses.length} caballo${G.horses.length===1?'':'s'} en total. Toca un caballo para entrenar, retirar, vender o subastar. Tus yeguas, sementales y potros viven en el <b>🏡 Rancho</b>.</div>`;
+  let h=misHTML()+evHTML()+goalsHTML()+`<div class="note">Gasto semanal: <b>${fmt(upkeep)} USD</b> · Corredores <b>${racersN()}/${MAXRACERS}</b> · ${G.horses.length} caballo${G.horses.length===1?'':'s'} en total. Toca un caballo para entrenar, retirar, vender o subastar. Tus yeguas, sementales y potros viven en el <b>🏡 Rancho</b>.</div>`;
   {const ij=G.horses.filter(x=>x.inj);h+=`<div class="card" style="background:${ij.length?'#fde9e4':'#eaf3ea'};border:1px solid ${ij.length?'#e0a99d':'#b9d6b9'}"><div class="row"><b>🏥 Clínica veterinaria</b><span class="sp"></span><span class="badge ${ij.length?'r':'g'}">${ij.length?ij.length+' lesionado'+(ij.length>1?'s':''):'todos sanos'}</span></div>${ij.length?ij.map(x=>`<div class="kv"><span>🩹 ${esc(x.name)}</span><b>${esc((injOf(x)||{}).name||'Lesión')} · ${x.inj.wk} sem</b></div>`).join(''):'<div class="sub">Ningún caballo lesionado.</div>'}<button class="btn gold" style="margin-top:8px" data-act="clinic">Abrir clínica · tratamiento y cirugía</button></div>`;}
   h+=`<button class="btn ghost" data-act="clinic">🏥 Clínica veterinaria${G.horses.some(x=>x.inj)?' · '+G.horses.filter(x=>x.inj).length+' lesionado(s)':''}</button>`;
   const nr=G.horses.filter(inRanch).length;if(nr)h+=`<button class="btn ghost" data-act="tab" data-v="rancho">🏡 Ir a ${esc(ranchName())} · ${nr} en el rancho</button>`;
@@ -2139,7 +2141,7 @@ function startRace(rid,hid,hid2){
     e.phase=Math.random()*6;
   });
   const dopeK=h.dopeId?DRUGS.find(x=>x.id===h.dopeId):null;
-  h.medBoost=0;h.dopeBoost=0;h.dopeId=null;if(h2){h2.medBoost=0;h2.dopeBoost=0;h2.dopeId=null;}
+  h.medBoost=0;h.dopeBoost=0;h.dopeId=null;h.jkB=0;if(h2){h2.medBoost=0;h2.dopeBoost=0;h2.dopeId=null;h2.jkB=0;}
   RACE={r,h,ents,done:false,skip:false,tr,start:0,snd:{},dope:dopeK};
   audioInit();crowdStart();
   $('#rMute').textContent=G.mute?'🔇':'🔊';
@@ -2147,7 +2149,7 @@ function startRace(rid,hid,hid2){
   $('#race').classList.remove('hidden');
   $('#rTitle').textContent=r.name;
   $('#rSub').textContent=`${gTxt(r,tr)} · Bolsa ${fmt(r.purse)} · ${r.D} yardas · Récord ${fmtT(G.records[r.D].t)}`;
-  $('#rRes').innerHTML='';$('#rSkip').style.display='';$('#rClock').textContent='0.00';
+  $('#rRes').innerHTML='';$('#rSkip').style.display='';$('#rClock').textContent='0.00';$('#rCall').innerHTML='';camBtn();
   const cv=$('#cv');const dpr=window.devicePixelRatio||1;
   applyTZ();sizeRace();
   RACE.start=performance.now();
@@ -2177,6 +2179,7 @@ function raceLoop(now){
   drawRace(tau);
   const lead=Math.max(...RACE.ents.map(e=>posOf(e,tau,D)));
   raceSounds(el,tau,COUNT,leadT,lead/D);
+  try{narrate(el,tau,COUNT,leadT,D);}catch(_){}
   $('#rClock').textContent=Math.min(tau,leadT).toFixed(2);
   if(tau>=maxT+1.3){finishRace();return;}
   requestAnimationFrame(raceLoop);
@@ -2215,7 +2218,7 @@ function drawRace(tau){
   const k=cv.width/W;c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,W,H);
   const few=n<=6,sp=n>1?Math.min(few?(n<=2?46:34):26,(few?(n<=2?60:150):168)/(n-1)):0,ly=few?(i=>338+(i-(n-1)/2)*sp):(i=>250+i*sp),S=n<=2?1.5:n<=4?1.35:few?1.25:1.12;
   const lead=Math.max(...RACE.ents.map(e=>posOf(e,tau,D)));
-  const tgt=Math.max(0,Math.min(S0+lead*PX-380,FIN+300-W));
+  const tgt=Math.max(0,Math.min(S0+camFocus(tau,D,lead)*PX-380,FIN+300-W));
   RACE.cam=(RACE.cam==null)?0:RACE.cam+(tgt-RACE.cam)*0.12;const cam=RACE.cam;
   /* fondo */
   if(RPIST.ok){
@@ -2243,6 +2246,7 @@ function drawRace(tau){
     if(tau>e.T){const v=D/e.T,t=tau-e.T;sx+=v*0.45*(1-Math.exp(-t/0.45))*PX;}
     if(sx<-130||sx>W+130)continue;
     drawHorse(c,sx,ly(e.lane),S,e,tau,tau>e.react&&tau<e.T+1.1);
+    if(e.you&&RACE.ents.length>1)youMark(c,sx-40*S,ly(e.lane)-50*S,S);
   }
   /* tiempos al cruzar la meta */
   c.textAlign='right';c.font='bold 12px system-ui,sans-serif';c.lineWidth=3;
@@ -2268,6 +2272,7 @@ function drawRace(tau){
     if(order[1]&&tau>=order[1].T){const m=order[1].T-order[0].T;tx=(m<.12?'📸 FOTOFINISH · ':'🏆 ')+order[0].h.name+' gana '+marginTxt(m);}
     c.textAlign='center';c.font='bold 14px system-ui,sans-serif';const w=Math.min(W-20,c.measureText(tx).width+24);c.fillStyle='rgba(0,0,0,.62)';c.fillRect(W/2-w/2,H-60,w,24);c.fillStyle='#fff';c.fillText(tx,W/2,H-43);
   }
+  if(RACE.rp){c.save();c.fillStyle='rgba(180,20,20,.85)';c.fillRect(10,50,150,26);c.fillStyle='#fff';c.font='bold 14px system-ui,sans-serif';c.textAlign='center';c.fillText('🔁 REPETICIÓN',85,68);c.restore();}
   if((RACE.slow||1)<.9){c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=6;c.strokeRect(3,3,W-6,H-6);}
   if(RACE.flash>0){c.fillStyle='rgba(255,255,255,'+RACE.flash+')';c.fillRect(0,0,W,H);RACE.flash=Math.max(0,RACE.flash-0.03);}
   const ranks=RACE.ents.map(e=>({e,p:posOf(e,tau,D)})).sort((a,b)=>b.p-a.p||a.e.T-b.e.T);
@@ -2723,6 +2728,13 @@ function finishRace(){
     }
     claimedMsg+=cm;
   });
+  try{G.stat=G.stat||{};const N=RACE.nar;
+    mines.forEach(({e,i},q)=>{G.stat.r=(G.stat.r||0)+1;if(i!==0||e.caught)return;
+      G.stat.w=(G.stat.w||0)+1;if(res[1]&&res[1].T-e.T<.03)G.stat.nose=(G.stat.nose||0)+1;if(e.h.br==='me')G.stat.hw=(G.stat.hw||0)+1;
+      if(q===0&&N&&N.midN>=4&&N.midRank>=N.midN-1)G.stat.cb=(G.stat.cb||0)+1;
+      if(G.spon&&G.spon.s===curSeason()&&G.spon.per){G.money+=G.spon.per;claimedMsg+=`<div class="recban" style="background:#d8f0d2;color:#1f5a1c">🤝 Patrocinio ${esc(G.spon.name)}: +${fmt(G.spon.per)} por la victoria</div>`;}});
+    if(banners.some(b=>b.you))G.stat.rec=(G.stat.rec||0)+1;
+  }catch(_){}
   save();
   crowdStop();
   if(mine===0)snd(()=>{[523,659,784,1047].forEach((f,i)=>tone(f,0.35,0.2,'triangle',i*0.14));});
@@ -2734,8 +2746,224 @@ function finishRace(){
   $('#rRes').innerHTML=`<div class="res">${winnerCircle(res.find(e=>!e.caught),r)}<div class="row"><h3>${mines.length>1?(mines.some(o=>o.i===0)?'🏆 ¡Victoria! · ':'')+'Tus caballos: '+mines.map(o=>ord[o.i]).join(' y '):mine===0?'🏆 ¡Victoria!':'Terminaste en el '+ord[mine]}</h3><span class="sp"></span><b style="color:${prize?'#1c5a35':'#8c261b'}">${prize?'+'+fmt(prize):'Sin premio'}</b></div>
     ${claimedMsg}${banners.map(b=>`<div class="recban">⏱ ¡NUEVO RÉCORD DE PISTA ${D} yd! ${b.t.toFixed(2)} s · ${esc(b.h)}${b.you?' ⭐':''}</div>`).join('')}
     ${res.map((e,i)=>`<div class="pos ${e.you?'you':''}"><b>${i+1}</b><span><span class="pn" style="background:${POST[e.lane].bg};color:${POST[e.lane].fg}">${e.lane+1}</span> ${silk(e.c1,e.c2)} ${esc(e.h.name)}<small>${esc(e.stable)}</small></span><span style="text-align:right"><b>${e.T.toFixed(2)} s · SI ${e.si}</b>${i?`<small>+${(e.T-lead).toFixed(2)}</small>`:'<small>ganador</small>'}</span></div>`).join('')}
-    <button class="btn gold" data-act="endrace">Continuar</button></div>`;
+    <button class="btn" id="rReplay" data-act="replay">🔁 Ver repetición en cámara lenta</button><button class="btn gold" data-act="endrace">Continuar</button></div>`;
   render();
+}
+
+/* ============================================================
+   V34 · NARRADOR, CÁMARA Y REPETICIÓN DE LA CARRERA
+   ============================================================ */
+function narSay(t,voice){
+  const el=$('#rCall');if(!el||!RACE)return;
+  if(RACE.nar&&RACE.nar.last===t)return;if(RACE.nar)RACE.nar.last=t;
+  el.innerHTML='🎙 '+esc(t);el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');
+  if(voice)narVoice(t);
+}
+function narVoice(t){
+  try{
+    if(G.mute||G.voz===false||!window.speechSynthesis)return;
+    const vs=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));if(!vs.length)return;
+    const v=vs.find(v=>/MX|US|419/i.test(v.lang))||vs[0];
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t.replace(/[¡!]+/g,'!').replace(/[^\p{L}\p{N}\s.,!?'-]/gu,''));
+    u.voice=v;u.lang=v.lang;u.rate=1.18;u.pitch=1.05;u.volume=1;speechSynthesis.speak(u);
+  }catch(e){}
+}
+function narStop(){try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
+function narrate(el,tau,COUNT,leadT,D){
+  if(!RACE||RACE.skip||RACE.rp)return;
+  const N=RACE.nar=RACE.nar||{said:{}},S=N.said,ents=RACE.ents,n=ents.length;
+  const nm=e=>e.h.name;
+  const mine=ents.find(e=>e.you);
+  if(el<COUNT){if(!S.gate){S.gate=1;narSay(n>2?`Los ${n} caballos ya están en la puerta de salida…`:'Los dos caballos ya están en la puerta…');}return;}
+  const rk=ents.map(e=>({e,p:posOf(e,tau,D)})).sort((a,b)=>b.p-a.p||a.e.T-b.e.T);
+  const prog=rk[0].p/D;
+  if(!S.go){S.go=1;
+    const best=[...ents].sort((a,b)=>a.react-b.react)[0],worst=[...ents].sort((a,b)=>b.react-a.react)[0];
+    let t=`¡Se abren las puertas! Gran salida de ${nm(best)}`;
+    if(mine&&mine!==best&&worst===mine&&n>2)t+=` · ¡salida lenta de ${nm(mine)}!`;
+    narSay(t,true);N.lt=tau;return;}
+  if(tau<leadT){
+    if(prog>=0.22&&!S.lead){S.lead=1;N.lead=rk[0].e;N.lt=tau;narSay(n>1?`${nm(rk[0].e)} toma la punta; detrás viene ${nm(rk[1].e)}`:`${nm(rk[0].e)} vuela en solitario`);return;}
+    if(S.lead&&prog<0.92&&rk[0].e!==N.lead&&tau-N.lt>0.5){N.lead=rk[0].e;N.lt=tau;N.chg=(N.chg||0)+1;narSay(`¡${nm(rk[0].e)} pasa al frente!`);return;}
+    if(prog>=0.5&&!S.mid){S.mid=1;
+      if(mine&&n>1){const p=rk.findIndex(o=>o.e===mine)+1;N.midRank=p;N.midN=n;
+        narSay(p===1?`A mitad de carrera manda ${nm(mine)}. ¡Tu caballo va adelante!`:p<=3?`A mitad de carrera ${nm(mine)} va ${p}º, ¡en la pelea!`:`A mitad de carrera ${nm(mine)} va ${p}º, necesita reaccionar`,D>=300);}
+      else narSay(`A mitad de carrera manda ${nm(rk[0].e)}`);
+      return;}
+    if(prog>=0.8&&!S.end&&n>1){S.end=1;const g=rk[0].p-rk[1].p;
+      narSay(g<1.2?`¡Cabeza a cabeza ${nm(rk[0].e)} y ${nm(rk[1].e)} rumbo a la meta!`:g>5?`¡${nm(rk[0].e)} se escapa! ¡Nadie le da alcance!`:`${nm(rk[0].e)} aguanta, ${nm(rk[1].e)} aprieta por fuera…`);return;}
+  }else if(!S.fin){S.fin=1;
+    const ord=[...ents].sort((a,b)=>a.T-b.T),w=ord[0],m=ord[1]?ord[1].T-w.T:1;
+    const mt=ord[1]?' '+marginTxt(m):'';
+    const t=w.you?`¡¡Gana ${nm(w)}${mt}!! ¡Victoria para ${w.stable}!`:(mine&&ord.indexOf(mine)<=2)?`¡Gana ${nm(w)}${mt}! ${nm(mine)} llega ${ord.indexOf(mine)+1}º`:`¡Gana ${nm(w)}${mt}!`;
+    N.finTxt=t;narSay(t,true);
+  }
+}
+/* qué sigue la cámara: el líder (por defecto) o tu caballo */
+function camFocus(tau,D,lead){
+  if(G.cam==='mio'&&RACE){const m=RACE.ents.find(e=>e.you);if(m){const p=posOf(m,tau,D);return Math.max(p,Math.min(lead,p+18));}}
+  return lead;
+}
+function camBtn(){const b=$('#rCam');if(b)b.textContent=G.cam==='mio'?'🎥TÚ':'🎥1º';}
+/* marca amarilla sobre tus caballos */
+function youMark(c,x,y,S){
+  c.save();const s=S*1.3;c.fillStyle='#ffd84a';c.strokeStyle='rgba(0,0,0,.75)';c.lineWidth=2;
+  c.beginPath();c.moveTo(x-7*s,y-11*s);c.lineTo(x+7*s,y-11*s);c.lineTo(x,y);c.closePath();c.fill();c.stroke();
+  c.font='bold '+Math.round(10*s)+'px system-ui,sans-serif';c.textAlign='center';c.lineWidth=3;c.strokeText('TÚ',x,y-14*s);c.fillText('TÚ',x,y-14*s);c.restore();
+}
+function startReplay(){
+  if(!RACE||!RACE.done||RACE.rp)return;
+  const Ts=RACE.ents.map(e=>e.T),leadT=Math.min(...Ts),maxT=Math.max(...Ts);
+  RACE.rp={from:Math.max(0,leadT-2.4),to:maxT+0.5,t0:performance.now()};RACE.fl=0;RACE.flash=0;RACE.cam=null;
+  const rc=$('#race');if(rc)rc.scrollTo?rc.scrollTo({top:0,behavior:'smooth'}):(rc.scrollTop=0);
+  const b=$('#rReplay');if(b)b.disabled=true;
+  narSay('Repetición del final en cámara lenta…');
+  requestAnimationFrame(replayLoop);
+}
+function replayLoop(now){
+  if(!RACE||!RACE.rp)return;
+  const rp=RACE.rp,leadT=Math.min(...RACE.ents.map(e=>e.T));
+  const tau=rp.from+(now-rp.t0)/1000*0.4;
+  if(tau>=rp.to){RACE.rp=null;drawRace(rp.to);$('#rClock').textContent=leadT.toFixed(2);const b=$('#rReplay');if(b)b.disabled=false;if(RACE.nar)narSay(RACE.nar.finTxt||'Fin de la repetición');return;}
+  drawRace(tau);$('#rClock').textContent=Math.min(tau,leadT).toFixed(2);
+  requestAnimationFrame(replayLoop);
+}
+
+/* ============================================================
+   V34 · EVENTOS DE LA SEMANA, METAS DE TEMPORADA Y LOGROS
+   ============================================================ */
+const EV_RANCH=['Rancho El Mezquite','Rancho La Noria','Rancho Tres Potrillos','Rancho San Lorenzo','Rancho Las Palmas'];
+const EV_SPON=['Forrajes Del Valle','Herrajes Sierra','Avena Campeón','Sillas El Charro','Botas La Espuela'];
+function evRunner(minR){return G.horses.filter(h=>h.status==='race'&&!h.listed&&!h.syn&&!isFoal(h)&&!h.inj&&!(G.svPending&&G.svPending.hid===h.id)&&rating(h)>=(minR||0));}
+function genEvent(rep){
+  const r=Math.random(),run=evRunner(),racers=racersN();
+  /* eventos con decisión: duran una semana */
+  if(r<0.16&&evRunner(45).length){const c=evRunner(45).sort((a,b)=>rating(b)-rating(a)).slice(0,4),h=pick(c),si=Math.floor(Math.random()*G.stables.length);
+    G.ev={k:'offer',w:G.week,id:h.id,si,price:Math.max(1000,Math.round(horseValue(h)*rnd(1.2,1.65)/500)*500)};return;}
+  if(r<0.30&&run.length){const h=pick(run);G.ev={k:'jk',w:G.week,id:h.id,fee:Math.round(clamp(rating(h)*160,3500,30000)/500)*500};return;}
+  if(r<0.42&&racers<MAXRACERS){const sex=Math.random()<.5?'H':'M',lv=Math.random()<0.25?rnd(64,78):rnd(48,66),st=()=>Math.round(clamp(lv+randn()*6,25,95));
+    const h=mkHorse({name:genName(sex),sex,speed:st(),start:st(),stamina:st(),dist:pick([220,330,350,400]),age:Math.round(rnd(104,124))});
+    h.ped={s:fakeSire(),d:fakePed(3,'H')};h.sireName=h.ped.s.n;h.damName=h.ped.d.n;G.nid--;delete h.id;
+    G.ev={k:'remate',w:G.week,h,ranch:pick(EV_RANCH),price:Math.max(800,Math.round(horseValue(Object.assign({id:'tmp'},h))*0.55/50)*50)};return;}
+  if(r<0.52&&!(G.spon&&G.spon.s===curSeason())){const flat=Math.round(clamp(12000+racers*3500+(G.goals&&G.goals.pe||0)*0.03,12000,150000)/500)*500;
+    G.ev={k:'spon',w:G.week,name:pick(EV_SPON),flat,per:Math.round(flat*0.3/500)*500};return;}
+  /* eventos instantáneos: solo noticia */
+  if(r<0.60&&G.money>20000){const c=Math.round(clamp(G.money*0.03,2500,25000)/50)*50;G.money-=c;rep.news.unshift(`⛈ Una tormenta dañó los techos de los establos: reparaciones −${fmt(c)}`);return;}
+  if(r<0.68){const c=Math.round(rnd(1500,6000)/50)*50;G.money+=c;rep.news.unshift(`🎟 Visita de aficionados al rancho: venta de recuerdos y fotos con los caballos, +${fmt(c)}`);return;}
+  if(r<0.76&&run.length){const h=pick(run),k=pick(['speed','start','stamina']);if(h[k]<99){h[k]++;rep.news.unshift(`✨ ${h.name} tuvo una semana de entrenamiento extraordinaria: +1 ${STL[k]||k}`);}return;}
+  if(r<0.82&&run.length){const h=pick(run);h.cond=Math.max(10,h.cond-20);rep.news.unshift(`🤒 ${h.name} amaneció con un cólico leve: −20 de condición esta semana`);return;}
+  if(r<0.88&&run.length){const h=run.sort((a,b)=>rating(b)-rating(a))[0],c=Math.round(rnd(1000,4000)/50)*50;G.money+=c;rep.news.unshift(`📰 ${h.name} sale en la portada de El Cuartero. Un admirador manda un regalo a la cuadra: +${fmt(c)}`);return;}
+}
+function evHTML(){
+  const e=G.ev;if(!e)return '';
+  const box=(t,b)=>`<div class="card" style="border:2px solid var(--gold)"><div class="row"><b>📨 Evento de la semana</b><span class="sp"></span><span class="badge y">vence al avanzar</span></div><div style="margin:6px 0;font-size:14px">${t}</div>${b}</div>`;
+  const no=`<button class="btn ghost" data-act="evno">No, gracias</button>`;
+  if(e.k==='offer'){const h=H(e.id),st=G.stables[e.si];if(!h||!st)return '';
+    return box(`${silk(st.c1,st.c2)} <b>${esc(st.name)}</b> ofrece <b>${fmt(e.price)}</b> por <b>${esc(h.name)}</b> (valor de mercado ${fmt(horseValue(h))}, rating ${Math.round(rating(h))}).`,`<button class="btn gold" data-act="evok">Vender por ${fmt(e.price)}</button>${no}`);}
+  if(e.k==='jk'){const h=H(e.id);if(!h)return '';
+    return box(`🏇 Un jinete estrella de EE.UU. está de visita y ofrece montar a <b>${esc(h.name)}</b> en su próxima carrera por <b>${fmt(e.fee)}</b>. Le da un empujón extra (+2.5 de poder) en esa carrera.`,`<button class="btn gold" data-act="evok" ${G.money<e.fee?'disabled':''}>Contratar por ${fmt(e.fee)}</button>${no}`);}
+  if(e.k==='remate'){const h=e.h;
+    return box(`🔨 <b>${esc(e.ranch)}</b> cerró y remata a ${h.sex==='H'?'una potra':'un potro'} de ${Math.floor(h.age/52)} años: <b>${esc(h.name)}</b>, hijo${h.sex==='H'?'a':''} de ${esc(h.sireName)}. Rating ≈ ${Math.round(rating(Object.assign({id:'tmp'},h)))} · precio de remate <b>${fmt(e.price)}</b> (mitad de su valor).`,`<button class="btn gold" data-act="evok" ${G.money<e.price||racersN()>=MAXRACERS?'disabled':''}>Comprar por ${fmt(e.price)}</button>${no}`);}
+  if(e.k==='spon'){
+    return box(`🤝 <b>${esc(e.name)}</b> quiere patrocinar tu cuadra el resto de la temporada. Elige el trato:`,`<button class="btn gold" data-act="evok" data-v="a">${fmt(e.flat)} ahora mismo</button><button class="btn" data-act="evok" data-v="b">${fmt(e.per)} por cada victoria</button>${no}`);}
+  return '';
+}
+function evAct(ok,v){
+  const e=G.ev;if(!e)return;
+  if(!ok){G.ev=null;save();render();if(UI.tab)toast('Rechazaste la propuesta');return;}
+  if(e.k==='offer'){const h=H(e.id);if(!h||h.syn||h.listed||(G.svPending&&G.svPending.hid===h.id)){toast('Ese caballo ya no está disponible');G.ev=null;save();render();return;}
+    const st=sellTo(h,e.si);G.money+=e.price;addTx('Oferta privada',h,e.price,st.name);G.horses=G.horses.filter(x=>x!==h);if(UI.mare===h.id)UI.mare=null;if(UI.sire===h.id)UI.sire=null;
+    G.stat=G.stat||{};G.stat.big=Math.max(G.stat.big||0,e.price);toast(`${h.name} vendido a ${st.name} por ${fmt(e.price)}`);}
+  else if(e.k==='jk'){const h=H(e.id);if(!h||G.money<e.fee)return;G.money-=e.fee;h.jkB=2.5;toast(`🏇 Jinete estrella listo para la próxima carrera de ${h.name}`);}
+  else if(e.k==='remate'){if(G.money<e.price||racersN()>=MAXRACERS)return;const h=Object.assign({},e.h,{id:'H'+(G.nid++),status:'race',cond:100,br:e.ranch});
+    G.money-=e.price;G.horses.push(h);addTx('Remate',h,e.price,e.ranch);toast(`${h.name} ya es tuyo`);}
+  else if(e.k==='spon'){if(v==='b'){G.spon={s:curSeason(),per:e.per,name:e.name};toast(`${e.name}: ${fmt(e.per)} por cada victoria esta temporada`);}
+    else{G.money+=e.flat;toast(`${e.name} te paga ${fmt(e.flat)}`);}}
+  G.stat=G.stat||{};G.stat.ev=(G.stat.ev||0)+1;G.ev=null;save();render();
+}
+/* ---------- Metas de la temporada ---------- */
+const GOALK={
+  w:{ico:'🏆',t:n=>`Gana ${n} carrera${n>1?'s':''}`,p:()=>G.winS||0,rw:n=>8000+n*2500},
+  e:{ico:'💰',t:n=>`Gana ${fmt(n)} en premios`,p:()=>G.earnS||0,rw:n=>Math.round(Math.min(250000,Math.max(10000,n*0.1))/500)*500},
+  r:{ico:'🏇',t:n=>`Corre ${n} carreras`,p:()=>G.raceS||0,rw:n=>6000+n*400},
+  gp:{ico:'🎖',t:n=>`Gana ${n>1?n+' clásicos':'un clásico'} (G1, G2 o G3)`,p:()=>(G.trophies||[]).filter(t=>t.s===curSeason()&&!t.award).length,rw:n=>50000*n},
+  b:{ico:'🐴',t:n=>`Que nazca${n>1?'n '+n+' potros':' un potro'} en tu rancho`,p:()=>G.bornS||0,rw:n=>12000*n},
+  rec:{ico:'⏱',t:()=>'Rompe un récord de pista',p:()=>Object.values(G.records||{}).filter(x=>x&&x.you&&Math.floor(((x.week||0)-1)/SEASON_WEEKS)+1===curSeason()).length,rw:()=>30000}
+};
+function newGoals(){
+  const racers=Math.max(1,racersN()),mares=G.horses.filter(h=>h.sex==='H'&&h.status==='retired'&&!isFoal(h)).length;
+  const pe=(G.goals&&G.goals.pe)||0,best=Math.max(0,...G.horses.filter(h=>h.status==='race').map(rating));
+  const L=[{k:'w',n:clamp(Math.round(racers*0.8)+1,2,12)},{k:'e',n:Math.round(clamp(Math.max(40000,racers*15000,pe*1.1),40000,8000000)/10000)*10000}];
+  const third=['r'];if(mares)third.push('b');if(best>=78||pe>400000)third.push('gp');if(best>=72)third.push('rec');
+  const k=pick(third);L.push({k,n:k==='r'?clamp(racers*4,6,40):k==='b'?Math.min(3,Math.max(1,Math.floor(mares/2))):k==='gp'?(pe>1500000?2:1):1});
+  L.forEach(g=>{g.rw=GOALK[g.k].rw(g.n);g.done=false;});
+  G.goals={s:curSeason(),list:L,pe:0,all:false};G.bornS=0;
+}
+function goalsHTML(){
+  const gl=G.goals;if(!gl||!gl.list)return '';
+  const nd=gl.list.filter(g=>g.done).length,na=Object.keys(G.ach||{}).length;
+  return `<div class="card"><div class="row"><b>🎯 Metas de la temporada ${gl.s}</b><span class="sp"></span><span class="badge ${nd===gl.list.length?'g':'y'}">${nd}/${gl.list.length}</span></div>`+
+   gl.list.map(g=>{const K=GOALK[g.k],p=Math.min(g.n,K.p()),pc=g.done?100:Math.round(p/g.n*100);
+     return `<div style="margin:7px 0 2px"><div class="row" style="font-size:14px"><span style="flex:1;${g.done?'text-decoration:line-through;opacity:.65':''}">${K.ico} ${K.t(g.n)}</span><small style="color:var(--muted)">${g.done?'✅':'+'+fmt(g.rw)}</small></div>
+     <div class="sb" style="grid-template-columns:1fr 64px;margin-top:3px"><i><b style="width:${pc}%"></b></i><em style="font-size:11px">${g.k==='e'?fmt(g.done?g.n:p):(g.done?g.n:p)+'/'+g.n}</em></div></div>`;}).join('')+
+   `<div class="sub" style="margin-top:4px">Cumple las ${gl.list.length} y ganas un bono extra de <b>${fmt(25000)}</b>. Se renuevan cada temporada.</div><button class="btn ghost" data-act="achs">🏅 Logros · ${na}/${ACH.length}</button></div>`;
+}
+/* ---------- Logros ---------- */
+const ACH=[
+  ['w1','🥇','Primera victoria','Gana tu primera carrera',5000,()=>G.stat.w>=1],
+  ['w10','🏇','Cuadra ganadora','Gana 10 carreras',15000,()=>G.stat.w>=10],
+  ['w50','🔥','Imparable','Gana 50 carreras',60000,()=>G.stat.w>=50],
+  ['w200','🌟','Leyenda del hipódromo','Gana 200 carreras',250000,()=>G.stat.w>=200],
+  ['r100','🏁','Kilometraje','Corre 100 carreras',20000,()=>G.stat.r>=100],
+  ['gp1','🏆','Primer clásico','Gana un clásico graduado',40000,()=>(G.trophies||[]).some(t=>!t.award)],
+  ['gp10','🎖','Coleccionista de trofeos','Gana 10 clásicos',200000,()=>(G.trophies||[]).filter(t=>!t.award).length>=10],
+  ['crown','👑','Triple Corona','Gana los tres Futurities en una temporada',500000,()=>(G.crowns||[]).some(c=>c.you)],
+  ['champ','🏛','Cuadra campeona','Termina una temporada como la cuadra que más ganó',100000,()=>(G.hall||[]).some(x=>x.you)],
+  ['rec','⏱','Rompe-récords','Impón un récord de pista',25000,()=>G.stat.rec>=1||Object.values(G.records||{}).some(x=>x&&x.you)],
+  ['nose','📸','Por una nariz','Gana una carrera por una nariz',10000,()=>G.stat.nose>=1],
+  ['cb','🚀','Remontada','Gana yendo entre los últimos a mitad de carrera',15000,()=>G.stat.cb>=1],
+  ['born','🐴','Primer potro','Que nazca un potro en tu rancho',10000,()=>G.stat.born>=1],
+  ['homew','🧬','Criado en casa','Gana una carrera con un caballo criado por ti',30000,()=>G.stat.hw>=1],
+  ['h10','🏠','Gran cuadra','Ten 10 caballos al mismo tiempo',15000,()=>G.horses.length>=10],
+  ['m1','💰','Millonario','Junta $1,000,000',50000,()=>G.money>=1000000],
+  ['m10','💎','Magnate','Junta $10,000,000',250000,()=>G.money>=10000000],
+  ['big','🔨','Gran venta','Vende un caballo en $100,000 o más',20000,()=>(G.stat.big||0)>=100000||(G.tx||[]).some(t=>/Venta|Subasta|Heritage|Oferta|Reclamado/.test(t.k)&&t.p>=100000)],
+  ['ev5','📨','Buen negociante','Acepta 5 eventos de la semana',15000,()=>(G.stat.ev||0)>=5],
+  ['goals','🎯','Temporada perfecta','Cumple las 3 metas de una temporada',40000,()=>(G.stat.ga||0)>=1]
+];
+let ACHQ=[];
+function achToast(){if(!ACHQ.length)return;const t=ACHQ.shift();toast(t);if(ACHQ.length)setTimeout(achToast,3000);}
+function progCheck(){
+  if(!G||!G.horses||!G.stables||typeof curSeason!=='function')return;
+  if(!G.stat){G.stat={w:G.horses.reduce((s,h)=>s+(h.wins||0),0),r:G.horses.reduce((s,h)=>s+(h.races||0),0),rec:0,nose:0,cb:0,born:0,hw:0,big:0,ev:0,ga:0};}
+  G.ach=G.ach||{};
+  if(!G.goals||!G.goals.list)newGoals();
+  const gl=G.goals,fresh=[];
+  if(gl.s===curSeason()){
+    gl.pe=Math.max(gl.pe||0,G.earnS||0);
+    gl.list.forEach(g=>{if(!g.done&&GOALK[g.k].p()>=g.n){g.done=true;G.money+=g.rw;fresh.push(`🎯 Meta cumplida: ${GOALK[g.k].t(g.n)} · +${fmt(g.rw)}`);}});
+    if(!gl.all&&gl.list.every(g=>g.done)){gl.all=true;G.money+=25000;G.stat.ga=(G.stat.ga||0)+1;fresh.push(`🎯 ¡Todas las metas de la temporada! Bono +${fmt(25000)}`);}
+  }
+  ACH.forEach(a=>{if(G.ach[a[0]])return;let ok=false;try{ok=a[5]();}catch(e){}
+    if(ok){G.ach[a[0]]=G.week;G.money+=a[4];fresh.push(`🏅 Logro: ${a[1]} ${a[2]} · +${fmt(a[4])}`);}});
+  if(fresh.length){const idle=!ACHQ.length;ACHQ.push(...fresh);if(idle)setTimeout(achToast,RACE&&!RACE.done?4000:900);}
+}
+function achSheet(){
+  const got=G.ach||{},n=Object.keys(got).length;
+  openSheet(`<h3>🏅 Logros · ${n}/${ACH.length}</h3><div class="sub" style="margin-bottom:8px">Cada logro paga un premio único. Ganados: ${fmt(ACH.filter(a=>got[a[0]]).reduce((s,a)=>s+a[4],0))}.</div>`+
+   ACH.map(a=>{const w=got[a[0]];return `<div class="kv" style="${w?'':'opacity:.55'}"><span><span style="font-size:20px;${w?'':'filter:grayscale(1)'}">${a[1]}</span> <b>${esc(a[2])}</b><br><small class="sub">${esc(a[3])}${w?' · Temp. '+(Math.floor((w-1)/SEASON_WEEKS)+1)+' sem '+(((w-1)%SEASON_WEEKS)+1):''}</small></span><b style="white-space:nowrap">${w?'✅':'+'+fmt(a[4])}</b></div>`;}).join('')+
+   `<button class="btn gold" data-act="close">Cerrar</button>`);
+}
+/* se llama al final de cada semana */
+function weekExtras(rep){
+  progCheck();
+  if(G.goals&&G.goals.s!==curSeason()){const gl=G.goals,nd=gl.list.filter(g=>g.done).length;
+    rep.news.unshift(`🎯 Metas de la temporada ${gl.s}: cumpliste ${nd} de ${gl.list.length}. ¡Ya tienes metas nuevas!`);newGoals();}
+  G.bornS=(G.bornS||0)+rep.births.length;G.stat.born=(G.stat.born||0)+rep.births.length;
+  if(G.ev&&G.ev.w<G.week){rep.news.unshift('⌛ Venció sin respuesta el evento de la semana pasada');G.ev=null;}
+  if(!G.ev&&G.week>2&&Math.random()<0.45)genEvent(rep);
+  if(G.spon&&G.spon.s!==curSeason())G.spon=null;
 }
 
 /* ============================================================
@@ -3007,6 +3235,7 @@ function weekReport(){
     G.races.unshift({id:'fut'+G.week,D:FUT.D,tier:'gp',fut:true,name:FUT.NAME+' · '+FUT.D+' yd',bias:pick([-1,0,1]),purse:FUT.PURSE,fee:FUT.FEE,target:70,field:futField(),ran:false});
     rep.news.push(`🏆 Esta semana se corre el ${FUT.NAME}: ${FUT.D} yd, bolsa ${fmt(FUT.PURSE)}`);
   }
+  try{weekExtras(rep);}catch(e){errReport(e,'eventos');}
   G.news=[...rep.news.map(n=>'S'+G.week+' · '+n),...G.news].slice(0,12);
   save();
   return rep;
@@ -3059,6 +3288,7 @@ function showReport(rep){
   let s=`<h3>Semana ${G.week}</h3><div class="kv"><span>Mantenimiento</span><b class="warn">−${fmt(rep.upkeep)}</b></div>
    <div class="kv"><span>Ingresos por servicios de tus sementales</span><b style="color:#1c5a35">+${fmt(rep.stud)}</b></div>
    <div class="kv"><span>Saldo</span><b class="${G.money<0?'warn':''}">${fmt(G.money)}</b></div>`;
+  if(G.ev)s+='<div style="margin-top:10px">'+evHTML()+'</div>';
   if(rep.season){const se=rep.season;
     s+=`<div class="card" style="background:#fff3cc;margin-top:10px"><div class="h">🏆 Fin de la temporada ${se.closed}</div>
     <div class="kv"><span>Cuadra campeona</span><b>${esc(se.champ.n)}${se.champ.you?' ⭐ (+$500,000)':''}</b></div>
@@ -3133,7 +3363,9 @@ function helpSheet(){
   <p class="sub">1) Empiezas solo con una yegua de cría. Compra corredores en <b>Subasta Sierra Dorada MX</b> o cruza a tu yegua con un semental.<br>2) Inscribe a tus caballos en carreras de 110 a 440 yd contra las cuadras rivales: <b>Maiden</b> (solo caballos sin victorias), <b>Allowance</b> y <b>Clásicos</b>, que llevan el nombre de las leyendas y se corren a su distancia. Gana bolsa según tu lugar y busca romper el <b>récord de pista</b>.<br>3) Entrena atributos (cuesta dinero y condición).<br>4) <b>Retira</b> a tus mejores caballos: los machos pasan a semental (puedes ofrecerlos al servicio de otras cuadras y cobrar) y las yeguas a cría.<br>5) El año se divide en <b>temporadas de 40 semanas</b>: al terminar se corona a la cuadra campeona (bono de $10,000 si eres tú) y al caballo del año.<br>5b) El <b>veterinario</b> cobra US$5,000 por cada cruza y, para caballos en competencia, aplica sueros y suplementos (Básico, Intermedio o Premium) que recuperan condición.<br>6) Puedes vender ya (80%) o <b>subastar</b> tus caballos en la Subasta Sierra Dorada MX por un precio incierto.<br>7) Avanza la semana con <b>Sem ▶</b>: pagas mantenimiento, nacen los potros y las cuadras rivales siguen compitiendo.</p>
   <button class="btn ghost" data-act="tut" data-v="0">📖 Tutorial</button>
   <button class="btn ghost" data-act="theme">🎨 Tema: ${({dia:'Día',atardecer:'Atardecer',noche:'Noche'})[document.documentElement.dataset.theme]||'Día'} (tocar para cambiar)</button>
+  <button class="btn ghost" data-act="achs">🏅 Logros y metas</button>
   <button class="btn ghost" id="menuMute" data-act="mute">${G.mute?'Sonido: apagado':'Sonido: encendido'}</button>
+  <button class="btn ghost" data-act="voz">${G.voz===false?'🎙 Voz del narrador: apagada':'🎙 Voz del narrador: encendida'}</button>
   <button class="btn ghost" data-act="setup">Nombre y colores de la cuadra</button>
   <button class="btn ghost" data-act="expo">💾 Exportar partida (respaldo)</button>
   <button class="btn ghost" data-act="impo">📥 Importar partida</button>
@@ -3382,7 +3614,7 @@ function pjAnim(go,mi,out){
   $('#race').classList.remove('hidden');
   $('#rTitle').textContent='🤝 Parejera · '+D+' yd';
   $('#rSub').textContent='Carrera no oficial · Apuesta '+fmt(out.bet)+' vs '+fmt(out.obet);
-  $('#rRes').innerHTML='';$('#rSkip').style.display='';$('#rClock').textContent='0.00';
+  $('#rRes').innerHTML='';$('#rSkip').style.display='';$('#rClock').textContent='0.00';$('#rCall').innerHTML='';camBtn();
   applyTZ();sizeRace();
   RACE.start=performance.now();
   requestAnimationFrame(raceLoop);
@@ -3879,7 +4111,13 @@ function clickMain(e){
     case 'tutgo':{try{localStorage.setItem('hdm_tut','1');}catch(e){}closeSheet();if(v==='lab'){labSheet();}else{UI.tab=v;render();toast('Puedes volver al tutorial desde el menú ⋯');}break;}
     case 'theme':{const L=['dia','atardecer','noche'];const cur=document.documentElement.dataset.theme||'dia';const nx=L[(L.indexOf(cur)+1)%3];document.documentElement.dataset.theme=nx;try{localStorage.setItem('hdm_theme',nx);}catch(e){}t.textContent='🎨 Tema: '+({dia:'Día',atardecer:'Atardecer',noche:'Noche'})[nx]+' (tocar para cambiar)';break;}
     case 'mute':G.mute=!G.mute;save();if(G.mute)crowdStop();else if(RACE&&!RACE.done){audioInit();crowdStart();}const mb=$('#rMute');if(mb)mb.textContent=G.mute?'🔇':'🔊';const m2=$('#menuMute');if(m2)m2.textContent=G.mute?'Sonido: apagado':'Sonido: encendido';break;
-    case 'endrace':$('#race').classList.add('hidden');RACE=null;render();break;
+    case 'endrace':narStop();$('#race').classList.add('hidden');RACE=null;render();break;
+    case 'replay':startReplay();break;
+    case 'rcam':G.cam=G.cam==='mio'?'lider':'mio';save();camBtn();toast(G.cam==='mio'?'🎥 La cámara sigue a tu caballo':'🎥 La cámara sigue al líder');break;
+    case 'voz':G.voz=G.voz===false;save();t.textContent=G.voz===false?'🎙 Voz del narrador: apagada':'🎙 Voz del narrador: encendida';if(G.voz!==false&&window.speechSynthesis&&!speechSynthesis.getVoices().some(v=>/^es/i.test(v.lang)))toast('Tu dispositivo no tiene voz en español: el narrador se verá en texto');break;
+    case 'evok':{const inSheet=!$('#main').contains(t);evAct(true,v);if(inSheet)closeSheet();break;}
+    case 'evno':{const inSheet=!$('#main').contains(t);evAct(false);if(inSheet)closeSheet();break;}
+    case 'achs':achSheet();break;
     case 'asort':UI.asort=(UI.asort===v?'':v);render();break;
     case 'mtab':UI.mtab=v;render();break;
     case 'lot':UI.lot=v;render();break;
