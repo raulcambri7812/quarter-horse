@@ -27,6 +27,13 @@ jobs:
           open(p,'w').write(s)
           PY
       - run: npx cap sync android
+      - name: Firma fija y versión creciente (para poder actualizar sin desinstalar)
+        run: |
+          mkdir -p ~/.android
+          cp signing/debug.keystore ~/.android/debug.keystore
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
       - name: Compilar APK (debug)
         working-directory: android
         run: ./gradlew assembleDebug
@@ -38,6 +45,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk QuarterHorse-prueba.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk QuarterHorse-v${{ github.run_number }}.apk
           gh release delete prueba --yes --cleanup-tag || true
-          gh release create prueba QuarterHorse-prueba.apk --title "APK de prueba (Android)" --notes "Descarga QuarterHorse-prueba.apk en tu Android e instálalo. Es una versión de prueba."
+          gh release create prueba QuarterHorse-v${{ github.run_number }}.apk --title "APK de prueba (Android) v${{ github.run_number }}" --notes "Descarga QuarterHorse-v${{ github.run_number }}.apk en tu Android e instálalo. Es una versión de prueba."
