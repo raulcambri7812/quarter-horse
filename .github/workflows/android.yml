@@ -34,9 +34,24 @@ jobs:
           sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
           sed -i "s/versionName \"[^\"]*\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
           grep -n "versionCode\|versionName" android/app/build.gradle
+          python3 - <<'PY'
+          import os
+          p='android/app/build.gradle'
+          s=open(p).read()
+          ks=os.path.join(os.getcwd(),'signing','debug.keystore')
+          blk='android {\n    signingConfigs {\n        debug {\n            storeFile file("'+ks+'")\n            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }\n    }\n'
+          assert 'android {\n' in s
+          s=s.replace('android {\n',blk,1)
+          open(p,'w').write(s)
+          PY
+          sed -n 1,25p android/app/build.gradle
       - name: Compilar APK (debug)
         working-directory: android
         run: ./gradlew assembleDebug
+      - name: Verificar que el APK lleva la firma fija
+        run: |
+          keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk | grep SHA256
+          keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk | grep -q "B7:FA:37:95:A8:56" || { echo "FIRMA INCORRECTA"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: QuarterHorse-debug-apk
