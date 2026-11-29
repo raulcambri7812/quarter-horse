@@ -192,10 +192,39 @@ html[data-theme=atardecer] .badge{background:#ecdcc0}html[data-theme=atardecer] 
    ============================================================ */
 const DISTS=[110,220,250,330,350,400,440];
 const BASE_T={110:6.15,220:11.6,250:13.2,330:16.7,350:17.7,400:19.9,440:21.9};
-/* Speed Index: índice de velocidad por carrera (como el de la ACM). Cada caballo conserva su mejor SI. */
-const siOf=(T,D)=>Math.max(0,Math.min(125,Math.round(((1.09-T/BASE_T[D])/0.11*100)*1.08)));
+/* Speed Index (como el de AQHA): 100 = tiempo estándar de la distancia (promedio con que se ganan los clásicos
+   graduados en las últimas 3 temporadas). Cada punto vale lo mismo en todas las distancias: 0.11% del tiempo base. */
+const SI_STD0={110:6.151,220:11.466,250:13.064,330:16.461,350:17.463,400:19.634,440:21.635},SI_K=0.8;
+const siStd=D=>(typeof G!=='undefined'&&G&&G.siStd&&G.siStd[D])||SI_STD0[D];
+const siPts=D=>0.0011*BASE_T[D]/SI_K;
+const siOf=(T,D)=>Math.max(0,Math.min(135,Math.round(100+(siStd(D)-T)/siPts(D))));
+const siGrade=v=>v>=100?'AAA+':v>=90?'AAA':v>=75?'AA':v>=60?'A':'';
+const siTag=v=>v?'SI '+v+(siGrade(v)?' '+siGrade(v):''):'';
+/* SI esperado de un caballo en su distancia ideal (para los que no han corrido aquí) */
+function siEst(h){const D=snapDist(h.dist||350),P=basePower(h,D);return siOf(BASE_T[D]*(1.055-0.11*P/100)+reactionOf(h),D);}
+const siMult=h=>(h&&h.si&&((h.races||0)>0||(h.wins||0)>0))?clamp(1+(h.si-90)*0.012,0.85,1.3):1;
+function siLog(D,T){G.siW=G.siW||{};const o=G.siW[D]=G.siW[D]||{t:0,n:0};o.t+=T;o.n++;}
+function siRoll(rep){
+  if(G.siS==null){G.siS=curSeason();return;}
+  if(G.siS===curSeason())return;
+  G.siHist=G.siHist||{};G.siStd=G.siStd||{};
+  for(const D of DISTS){const o=(G.siW||{})[D];if(o&&o.n>=3){const h=G.siHist[D]=(G.siHist[D]||[]).concat(o.t/o.n).slice(-3);
+    G.siStd[D]=+clamp(h.reduce((a,b)=>a+b,0)/h.length,SI_STD0[D]*0.98,SI_STD0[D]*1.02).toFixed(3);}}
+  G.siW={};G.siS=curSeason();
+  if(rep)rep.news.push('📏 Speed Index: nuevos tiempos estándar con los clásicos de las últimas temporadas ('+DISTS.map(D=>D+' yd '+siStd(D).toFixed(2)+' s').join(' · ')+')');
+}
+/* partidas anteriores: recalcula los SI con la escala nueva */
+function siMigrate(){
+  if((G.siv||0)>=3)return;
+  [G.horses,G.rivalHorses,G.auction,G.guests,G.rstuds].forEach(l=>(l||[]).forEach(h=>{
+    if(!h||!h.si)return;
+    const b=h.best&&Object.keys(h.best).filter(D=>BASE_T[D]&&h.best[D]>0);
+    h.si=b&&b.length?Math.max(...b.map(D=>siOf(h.best[D],+D))):Math.round(clamp(siEst(h)+rnd(-3,3),40,130));
+    h.siLast=h.si;}));
+  G.siv=3;
+}
 function recSI(h,T,D){const v=siOf(T,D);h.siLast=v;if(v>(h.si||0))h.si=v;return v;}
-const siShow=h=>h.si||Math.round(Math.max(40,Math.min(112,(h.speed*0.5+h.start*0.25+h.stamina*0.25)*1.08)));
+const siShow=h=>h.si||siEst(h);
 /* Laboratorio genético */
 const LAB=[{k:'speed',n:'Velocidad',ico:'⚡',base:360000,d:'Cada nivel suma +1.6 de velocidad a los potros que críes.'},
  {k:'start',n:'Arranque',ico:'🚀',base:310000,d:'Cada nivel suma +1.6 de arranque a los potros que críes.'},
@@ -279,8 +308,8 @@ const VET='Daniela Levy Arochi';
 const VET_BREED=5000; // servicio veterinario en cada cruza (USD)
 const MEDS=[
  {id:'bas',name:'Básico',cost:300,cond:10,boost:0,desc:'Suero rehidratante y vitaminas'},
- {id:'int',name:'Intermedio',cost:900,cond:20,boost:2,desc:'Suero, electrolitos y aminoácidos'},
- {id:'pre',name:'Premium',cost:2200,cond:35,boost:4,desc:'Suero, electrolitos, aminoácidos, antioxidantes y omega-3'}
+ {id:'int',name:'Intermedio',cost:900,cond:20,boost:0,desc:'Suero, electrolitos y aminoácidos'},
+ {id:'pre',name:'Premium',cost:2200,cond:35,boost:0,desc:'Suero, electrolitos, aminoácidos, antioxidantes y omega-3'}
 ];
 const SHARE=[0.55,0.22,0.12,0.07,0.04,0,0,0,0,0];
 const SEASON_WEEKS=40;
@@ -611,7 +640,7 @@ function repMult(h){
   if(t)m+=(t.gp||0)*0.30+(t.clasico||0)*0.10+(t.cond||0)*0.04;
   else m+=Math.min(h.wins||0,20)*0.03;
   if(!(h.wins>0)){if((h.races||0)>=8)m*=0.75;else if((h.races||0)>=4)m*=0.85;}
-  return clamp(m*formMult(h),0.5,4.5);
+  return clamp(m*formMult(h)*siMult(h),0.5,5);
 }
 const horseValue=h=>Math.round(1350*Math.exp((rating(h)-50)/9)*repMult(h)/50)*50;
 
@@ -622,43 +651,87 @@ const nickKey=(m,s)=>lineOf(s)+' × '+lineOf(m);
 function nickVal(m,s){const u=hstr(nickKey(m,s))%100;return u<7?4.5:u<22?2.5:u<72?0:u<90?-1.5:-3.5;}
 const nickKnown=(m,s)=>{const k=nickKey(m,s);return G&&G.nicks&&G.nicks[k]!==undefined?G.nicks[k]:null;};
 const ancOf=(h,k)=>(h.anc&&h.anc[k]!==undefined)?h.anc[k]:h[k];
+/* ============================================================
+   GENÉTICA CUANTITATIVA REAL (modelo animal, como en los programas de cría de AQHA / zootecnia)
+   Fenotipo   P = μ + A + E            (A = valor genético aditivo, E = ambiente: entrenamiento, crianza, suerte)
+   Heredabilidad h² = σ²A / σ²P        (velocidad 0.45 · arranque 0.35 · resistencia 0.40, rango publicado para cuarto de milla)
+   Valor genético estimado (VGE/EBV) con su propio registro:      VGE = μ + h²·(P − μ)
+   Con registro propio + promedio de los padres (índice de selección): VGE = μ + b·(P − μ) + (1 − b)·(PP − μ),  b = h² / (2 − h²)
+   Potro:  A = (A_padre + A_madre)/2 + MS,   MS ~ N(0, ½·σ²A·(1 − F̄))   (muestreo mendeliano)
+           P = A + E − depresión por consanguinidad,   E ~ N(0, σ²P·(1 − h²))
+   Consanguinidad de Wright:  F = Σ (½)^(n1 + n2 + 1)  por cada ancestro común
+   ============================================================ */
+const GEN={MU:63,SP:14,H2:{speed:0.45,start:0.35,stamina:0.40},ID:0.2,LEG:0.85};
+const gSA=k=>GEN.SP*Math.sqrt(GEN.H2[k]),gSE=k=>GEN.SP*Math.sqrt(1-GEN.H2[k]);
+function gZ(name,k){const a=(hstr('a|'+name+'|'+k)%99991+0.5)/99991,b=(hstr(k+'|b|'+name+'|z')%99989+0.5)/99989;return Math.sqrt(-2*Math.log(a))*Math.cos(2*Math.PI*b);}
+const gNat=(h,k)=>(h[k]==null?GEN.MU:h[k])-((h.trn&&h.trn[k])||0);
+const gLeg=h=>isLegSire(h);
+/* valor genético verdadero (oculto): los potros nacidos en el juego lo traen; a los demás se les asigna según su fenotipo */
+function gTrue(h,k){
+  if(h.gA&&h.gA[k]!=null)return h.gA[k];
+  const P=gNat(h,k),M=GEN.MU,h2=GEN.H2[k];
+  if(gLeg(h))return M+GEN.LEG*(P-M)+gZ(h.name,k)*gSA(k)*0.22;
+  return M+h2*(P-M)+gZ(h.name,k)*gSA(k)*Math.sqrt(1-h2);
+}
+/* valor genético estimado (lo que puede saber el criador) y su exactitud */
+function gEBV(h,k){
+  const P=gNat(h,k),M=GEN.MU,h2=GEN.H2[k];
+  if(gLeg(h))return M+GEN.LEG*(P-M);
+  if(h.gpa&&h.gpa[k]!=null){const b=h2/(2-h2);return M+b*(P-M)+(1-b)*(h.gpa[k]-M);}
+  return M+h2*(P-M);
+}
+function gAcc(h,k){const h2=GEN.H2[k];if(gLeg(h))return 0.95;if(h.gpa&&h.gpa[k]!=null){const b=h2/(2-h2);return Math.sqrt(b*h2+(1-b)/2);}return Math.sqrt(h2);}
+function trnAdd(h,k,d){if(!d)return;h.trn=h.trn||{};h.trn[k]=(h.trn[k]||0)+d;}
+/* pedigrí por nombres (hasta 4 generaciones) y coeficiente de consanguinidad de Wright */
+const gNode=x=>({n:x.name,s:x.ped&&x.ped.s?x.ped.s:(x.sireName?{n:x.sireName}:null),d:x.ped&&x.ped.d?x.ped.d:(x.damName?{n:x.damName}:null)});
+function gAncs(node,d,out,max,path){if(!node||d>max)return out;path=path||[];const n=node.n,ok=n&&!/^(—|Desconocid[oa])$/.test(n);if(ok)(out[n]=out[n]||[]).push({d,p:path});const np=ok?path.concat(n):path;gAncs(node.s,d+1,out,max,np);gAncs(node.d,d+1,out,max,np);return out;}
+function wrightF(m,s){
+  const so=(s.id&&findSire(s.id))||s,A=gAncs(gNode(so),0,{},4),B=gAncs(gNode(m),0,{},4);
+  let F=0;const com=[];
+  /* regla de Wright: un camino no puede pasar dos veces por el mismo caballo */
+  for(const n in A)if(B[n]){let c=0;A[n].forEach(i=>B[n].forEach(j=>{if(i.p.some(x=>j.p.includes(x)))return;c+=Math.pow(0.5,i.d+j.d+1);}));if(c>0){F+=c;com.push({n,c});}}
+  com.sort((a,b)=>b.c-a.c);
+  return{F:Math.min(0.5,F),com};
+}
 function predict(m,s){
   const lm=Math.log(m.dist),ls=Math.log(s.dist);
   const g=Math.min(1,Math.abs(lm-ls)/Math.log(4));
-  const bonus=5*Math.exp(-Math.pow((g-0.15)/0.3,2))-4*Math.max(0,g-0.55)/0.45;
-  const pA0=STATS.reduce((q,[k])=>q+m[k]+s[k],0)/(STATS.length*2);
   const vg=(vigor(m)+vigor(s))/2;
-  const sigma=(5+7*g+0.1*Math.max(0,pA0-70))*(1+(1-vg)*0.8);
-  const lnMean=(lm+ls)/2, sigLn=0.04+0.10*g;
-  const stats={};
-  const nick=nickVal(m,s),statsShown={};
+  const lnMean=(lm+ls)/2,sigLn=0.04+0.10*g;
+  const W=wrightF(m,s),Fb=((m.F||0)+(s.F||0))/2;
+  const nick=nickVal(m,s),nk=nickKnown(m,s)!==null;
+  const stats={},statsShown={},ebv={s:{},d:{}},sd={},acc={s:{},d:{}},pa={};let sig=0;
   for(const [k] of STATS){
-    /* herencia ponderada: padre 40% · madre 40% · abuelos (línea ancestral) 20% */
-    const avg=0.4*s[k]+0.4*m[k]+0.2*(ancOf(m,k)+ancOf(s,k))/2;
-    /* regresión a la media: cuanto más alto el promedio de los padres, más cae */
-    const reg=0.12+0.009*Math.max(0,avg-72)+0.01*Math.max(0,avg-85);
-    const base=avg+reg*(60-avg)+bonus+labBonus(k,s)+genBonus(k,avg)-(1-vg)*12;
-    stats[k]=clamp(base+nick,20,99);statsShown[k]=clamp(base+(nickKnown(m,s)!==null?nick:0),20,99);}
-  const pAvg=STATS.reduce((q,[k])=>q+m[k]+s[k],0)/(STATS.length*2);
-  const ceil=Math.min(99,pAvg+9-(1-vg)*8+LAB.slice(0,3).reduce((q,l)=>q+labBonus(l.k,s),0)/3+genCeil());
-  return{g,bonus,sigma,lnMean,sigLn,dist:Math.exp(lnMean),stats,statsShown,nick,ceil,vg};
+    const es=gEBV(s,k),ed=gEBV(m,k);ebv.s[k]=es;ebv.d[k]=ed;acc.s[k]=gAcc(s,k);acc.d[k]=gAcc(m,k);
+    pa[k]=(es+ed)/2;
+    const ext=labBonus(k,s)+genBonus(k,pa[k])-(1-vg)*8-GEN.ID*W.F*100;
+    stats[k]=clamp(pa[k]+ext+nick,20,99);statsShown[k]=clamp(pa[k]+ext+(nk?nick:0),20,99);
+    const sa2=gSA(k)**2;
+    sd[k]=Math.sqrt(0.5*sa2*(1-Fb)+gSE(k)**2+sa2*((1-acc.s[k]**2)+(1-acc.d[k]**2))/4);sig+=sd[k]/STATS.length;
+  }
+  return{g,bonus:0,sigma:sig,sd,lnMean,sigLn,dist:Math.exp(lnMean),stats,statsShown,nick,ceil:99,vg,F:W.F,com:W.com,ebv,acc,pa};
 }
-function breed(m,s){
+/* est=true: simula con lo que sabe el criador (VGE), para la predicción; si no, usa los valores genéticos verdaderos */
+function breed(m,s,est){
   const p=predict(m,s);
   let dist=clamp(Math.exp(p.lnMean+randn()*p.sigLn),110,440);
   {const gl=genActive();if(gl.length&&Math.random()<0.45)dist=clamp(Math.exp((Math.log(dist)+Math.log(gl[0].dist))/2),110,440);}
   const tilt=T(dist)-(T(m.dist)+T(s.dist))/2;
-  const f={};
-  /* tirada genética del cruce: afecta a todo el potro (joya, regular o descalabro), aunque los padres sean finos */
-  const u=Math.random(),z=u<0.18+(1-p.vg)*0.25?randn()*0.8-1.9:u>0.95?randn()*0.8+1.5:randn()*0.9;
-  for(const [k] of STATS)f[k]=p.stats[k]+z*p.sigma*0.8+randn()*p.sigma*0.5;
+  const Fb=((m.F||0)+(s.F||0))/2;
+  const f={gA:{},gpa:{}};
+  for(const [k] of STATS){
+    const As=est?p.ebv.s[k]+randn()*gSA(k)*Math.sqrt(1-p.acc.s[k]**2):gTrue(s,k);
+    const Ad=est?p.ebv.d[k]+randn()*gSA(k)*Math.sqrt(1-p.acc.d[k]**2):gTrue(m,k);
+    const A=(As+Ad)/2+randn()*gSA(k)*Math.sqrt(0.5*(1-Fb));
+    const E=randn()*gSE(k);
+    const ext=labBonus(k,s)+genBonus(k,p.pa[k])-(1-p.vg)*8-GEN.ID*p.F*100;
+    f[k]=A+E+ext+p.nick;f.gA[k]=Math.round(A*10)/10;f.gpa[k]=Math.round(p.pa[k]*10)/10;
+  }
   f.start-=30*tilt;f.stamina+=30*tilt;
-  /* techo genético: hijos de padres modestos casi nunca llegan a 99; a veces la suerte rompe el techo */
-  const lucky=Math.random()<0.04?6:0,cap=Math.min(99,p.ceil+lucky);
-  for(const k in f)f[k]=Math.round(clamp(Math.min(f[k],cap),20,99));
+  for(const [k] of STATS)f[k]=Math.round(clamp(f[k],20,99));
   f.dist=snapDist(dist);
   f.anc={};for(const [k] of STATS)f.anc[k]=(m[k]+s[k])/2;
-  f.nick=p.nick;
+  f.nick=p.nick;f.F=Math.round(p.F*10000)/10000;f.my=myoChild(m,s);
   return f;
 }
 function related(a,b){
@@ -727,7 +800,7 @@ const breederOf=h=>h.br==='me'?G.name:(h.br||(h.sid!=null&&G.stables[h.sid]?stNa
 const nodeOf=x=>({n:x.name,s:x.ped?x.ped.s:null,d:x.ped?x.ped.d:null});
 function trim(n,k){return(!n||k<=0)?null:{n:n.n,s:trim(n.s,k-1),d:trim(n.d,k-1)};}
 function newGame(name,colors){
-  G={tut:{},siv:2,kids:{},trophies:[],staff:{T:{id:'T0',s:1},J:{id:'J0',s:1},F:{id:'F0',s:1}},nm2:1,priceIdx:[],tx:[],classics:[],sireW:{},name:name||'Cuadra Los Aztecas',colors:colors||{c1:SW[0],c2:SW[9]},money:100000,week:1,nid:1,rid:1,earnS:0,hall:[],
+  G={tut:{},siv:3,kids:{},trophies:[],staff:{T:{id:'T0',s:1},J:{id:'J0',s:1},F:{id:'F0',s:1}},nm2:1,priceIdx:[],tx:[],classics:[],sireW:{},name:name||'Cuadra Los Aztecas',colors:colors||{c1:SW[0],c2:SW[9]},money:100000,week:1,nid:1,rid:1,earnS:0,hall:[],
     horses:[],races:[],auction:[],news:[],records:{},stables:[],rivalHorses:[]};
   for(const D of DISTS)G.records[D]=Object.assign({week:0,you:false},SEED_RECORDS[D]);
   G.stables=RIVALS.map(r=>Object.assign({earn:0,wins:0},r));G.rstuds=[];ensureRLabs();
@@ -877,7 +950,7 @@ function genSelectLots(rep){
     ensureRLabs();LABCTX=G.stables[si].lab;GENCTX=G.stables[si].gen||[];let f,cbv;try{f=breed(m,sire);cbv=labBonus('cond',sire);}finally{LABCTX=null;GENCTX=null;}
     const sex=Math.random()<.5?'H':'M';
     const o=mkHorse({name:genName(sex),sex,speed:f.speed,start:f.start,stamina:f.stamina,dist:f.dist,age:Math.floor(rnd(0,5)),coat:Math.random()<.6?m.coat:sire.coat||m.coat});
-    o.sireName=sire.name;o.damName=m.name;o.anc=f.anc;o.ped={s:{n:sire.name},d:{n:m.name}};if(cbv)o.cb=cbv;
+    o.sireName=sire.name;o.damName=m.name;o.anc=f.anc;o.gA=f.gA;o.gpa=f.gpa;o.F=f.F;o.my=f.my;o.ped={s:{n:sire.name},d:{n:m.name}};if(cbv)o.cb=cbv;
     o.lot='sel';o.seller=G.stables[si].name;
     o.price=Math.max(3500,Math.round(horseValue(o)*2.4/50)*50);
     pay(si,Math.round(o.price*0.7)-((sire&&sire.sid!==si&&!sire.legend)?Math.min(25000,Math.round(studFee(rating(sire),false))):0));
@@ -923,7 +996,7 @@ function genUSALots(){
     if(k==='foal')o.age=Math.floor(rnd(0,7));
     const h=mkHorse(o);
     h.ped={s:fakeSire(),d:fakePed(3,'H')};h.sireName=h.ped.s.n;h.damName=h.ped.d.n;
-    if(h.wins)h.si=Math.round(clamp(rating(h)*1.1+12+rnd(-2,4),75,118));
+    if(h.wins)h.si=Math.round(clamp(siEst(h)+rnd(-2,4),75,130));
     h.lot='usa';h.usaK=kk==='share'?'share':k;if(gp&&kk!=='share')h.usaWin=pick(USA_WINS);
     h.seller=pick(SELLERS_USA);
     h.price=usaPrice(h,k,gp);if(kk==='share'){h.price=Math.max(60000,Math.round(h.price*0.3/5000)*5000);h.usaWin=pick(USA_WINS);}
@@ -1151,19 +1224,24 @@ const triedD=h=>Object.keys(h.best||{}).length;
 const distHidden=h=>!!(G&&h&&h.age!=null&&!h.known&&triedD(h)<3&&(h.br==='me'||(h.races||0)<6));
 const idealTxt=h=>distHidden(h)?`Ideal: por descubrir (${triedD(h)}/3 distancias probadas)`:`Ideal ${dRound(h.dist)} yd`;
 const INJ=[
- {id:'mus',name:'Distensión muscular',sev:1,w:55,wk:[2,4],tx:{n:'Terapia con láser',cost:900}},
- {id:'ten',name:'Tendinitis',sev:2,w:25,wk:[6,10],tx:{n:'Ondas de choque y reposo supervisado',cost:3500}},
- {id:'fis',name:'Fisura en la cuartilla',sev:3,w:8,wk:[18,24],surg:{n:'Cirugía de fijación con tornillos',cost:14000,wk:12}},
- {id:'fra',name:'Fractura de sesamoideo',sev:3,w:8,wk:[22,30],surg:{n:'Cirugía de reconstrucción',cost:18000,wk:16}},
- {id:'cat',name:'Fractura catastrófica',sev:4,w:4,wk:[0,0]}];
+ {id:'per',name:'Periostitis (canillas sentidas)',sev:1,w:14,wk:[2,4],tx:{n:'Terapia de frío y descanso activo',cost:600}},
+ {id:'mus',name:'Distensión muscular',sev:1,w:30,wk:[2,4],tx:{n:'Terapia con láser',cost:900}},
+ {id:'tyu',name:'Miopatía de esfuerzo (se amarró)',sev:1,w:6,wk:[1,3],tx:{n:'Fluidos intravenosos y dieta baja en almidón',cost:800}},
+ {id:'chip',name:'Fragmento óseo en la rodilla',sev:2,w:10,wk:[10,14],surg:{n:'Artroscopía',cost:6500,wk:6,ok:0.92}},
+ {id:'ten',name:'Tendinitis (tendón arqueado)',sev:2,w:12,wk:[8,14],tx:{n:'Ondas de choque y reposo supervisado',cost:3500}},
+ {id:'sus',name:'Desmitis del ligamento suspensor',sev:2,w:8,wk:[10,16],tx:{n:'Plasma rico en plaquetas',cost:4200}},
+ {id:'fis',name:'Fisura en la cuartilla',sev:3,w:6,wk:[18,24],surg:{n:'Cirugía de fijación con tornillos',cost:14000,wk:12,ok:0.85}},
+ {id:'fra',name:'Fractura de sesamoideo',sev:3,w:6,wk:[22,30],surg:{n:'Cirugía de reconstrucción',cost:18000,wk:16,ok:0.7}},
+ {id:'cat',name:'Fractura catastrófica',sev:4,w:3,wk:[0,0]}];
 const SEV=['','Leve','Moderada','Grave','Retiro inmediato'];
 const STL=Object.fromEntries(STATS);
 /* secuelas: toda lesión o desgaste resta puntos permanentes a un stat (hasta la mitad en una catástrofe) */
 function statLoss(h,fr){
   const k=pick(STATS)[0];const n=Math.max(1,Math.round(h[k]*rnd(fr[0],fr[1])));
-  h[k]=Math.max(20,h[k]-n);h.lost=(h.lost||0)+n;return{k,n};
+  {const b0=h[k];h[k]=Math.max(20,h[k]-n);trnAdd(h,k,h[k]-b0);}h.lost=(h.lost||0)+n;return{k,n};
 }
-const INJ_FR={1:[.03,.06],2:[.06,.12],3:[.12,.25],4:[.25,.5]};
+/* secuelas: las leves sanan completas; moderadas dejan poco; graves y catastróficas, mucho */
+const INJ_FR={1:[0,0],2:[.02,.05],3:[.08,.18],4:[.25,.5]};
 const lossTxt=it=>it&&it.loss?` · pierde ${it.loss.n} pts de ${STL[it.loss.k]}`:'';
 /* productividad reproductiva por edad: pleno hasta ~11 años y baja después */
 function vigor(h){const y=(h&&typeof h.age==='number')?h.age/52:0;return y<=11?1:y<=16?1-(y-11)*0.04:y<=21?0.8-(y-16)*0.06:Math.max(0.4,0.5-(y-21)*0.02);}
@@ -1173,21 +1251,24 @@ function retireHorse(h){h.status='retired';h.stud=null;h.inj=null;h.listed=false
 function rollInjury(h,D){
   if(typeof NOINJ!=='undefined'&&NOINJ)return null;
   const sh=h.shoe;const worn=!(sh&&sh.wk>0);
-  const p=clamp(0.024+(D/440)*0.018+(100-h.cond)/100*0.035+(worn?0.015:0)-(staffOf('T').sk-50)/1500,0.01,0.12)*(h.physioRisk||1)*(h.progRisk||1);
+  /* el cansancio y las molestias son los factores de riesgo más grandes */
+  let p=0.022+(D/440)*0.016+(worn?0.012:0)-(staffOf('T').sk-50)/1500;
+  p*=(1+Math.max(0,100-h.cond)/100*1.6)*(1+0.6*(h.sore||0));
+  p=clamp(p,0.008,0.25)*(h.physioRisk||1)*(h.progRisk||1);
   if(Math.random()>p)return null;
-  let r=Math.random()*INJ.reduce((a,x)=>a+x.w,0),t=INJ[0];for(const x of INJ){r-=x.w;if(r<=0){t=x;break;}}
-  const loss=statLoss(h,INJ_FR[t.sev]);
-  if(t.sev===4){retireHorse(h);return Object.assign({},t,{loss});}
-  h.inj={t:t.id,wk:Math.round(rnd(t.wk[0],t.wk[1])),tx:false,op:false};
+  const t=injPick(h);
+  const loss=t.sev>=2?statLoss(h,INJ_FR[t.sev]):null;
+  if(t.sev===4){const pay=insPay(h,t.name);retireHorse(h);return Object.assign({},t,{loss,pay});}
+  h.inj={t:t.id,wk:Math.round(rnd(t.wk[0],t.wk[1])),tx:false,op:false,dx:t.sev===1,rh:false,loss};h.sore=0;
   return Object.assign({},t,{loss});
 }
 function rivalInjury(h,rep,D){
   if(h.g)return;
   if(typeof NOINJ!=='undefined'&&NOINJ)return;
   if(h.inj||Math.random()>(0.028+D/440*0.012)*0.5)return;
-  let r=Math.random()*INJ.reduce((a,x)=>a+x.w,0),t=INJ[0];for(const x of INJ){r-=x.w;if(r<=0){t=x;break;}}
+  const t=injPick(h);
   const st=stName(h.sid);
-  const lossR=t.sev<4?statLoss(h,INJ_FR[t.sev]):null;
+  const lossR=t.sev>=2&&t.sev<4?statLoss(h,INJ_FR[t.sev]):null;
   if(t.sev===4){
     const keep=h.id,si=h.sid,nm=h.name,sx=h.sex;
     if(sx==='M')addRStud(si,h);
@@ -1196,14 +1277,58 @@ function rivalInjury(h,rep,D){
     return;
   }
   h.inj={t:t.id,wk:Math.round(rnd(t.wk[0],t.wk[1])*(t.sev>=3?0.7:1))};
-  if(rep.news.length<12&&Math.random()<0.5)rep.news.push(`🩹 ${st}: ${h.name} se lesiona (${t.name.toLowerCase()}), pierde ${lossR.n} pts de ${STL[lossR.k]} y se pierde ${h.inj.wk} semanas`);
+  if(rep.news.length<12&&Math.random()<0.5)rep.news.push(`🩹 ${st}: ${h.name} se lesiona (${t.name.toLowerCase()})${lossR?`, pierde ${lossR.n} pts de ${STL[lossR.k]}`:''} y se pierde ${h.inj.wk} semanas`);
 }
+/* ============================================================
+   V38 · SALUD DEL CABALLO: molestias y revisión previa, sangradores y Lasix, diagnóstico por imagen,
+   cirugía con probabilidad de éxito, rehabilitación, miopatía hereditaria (PSSM1) y seguro de mortalidad
+   ============================================================ */
+const VET_DX=1200,VET_RH=2500,LASIX=150,GTEST=300,INS_P=0.04;
+/* --- molestias (cojera) que avisan antes de una lesión --- */
+const SORE_TXT=['','🦵 Molestia leve: algo de rigidez al trotar. Un descanso le caería bien.','⚠️ Cojera leve (grado 2): la veterinaria podría retirarlo en la revisión previa y el riesgo de lesión se dispara.','🚨 Cojera evidente (grado 3): no debería correr. Descanso y fisioterapia.'];
+const soreLine=h=>(h&&h.status==='race'&&!h.inj&&(h.sore||0)>0)?`<div class="sub" style="margin:2px 0 4px;color:${h.sore>=2?'#8c261b':'#7a5600'}">${SORE_TXT[Math.min(3,h.sore)]}</div>`:'';
+function soreAdd(h,n){h.sore=Math.min(3,(h.sore||0)+n);}
+/* --- sangradores (hemorragia pulmonar inducida por el ejercicio) --- */
+function bldOf(h){if(h.bld==null)h.bld=Math.random()<0.12?1:0;return h.bld;}
+/* --- miopatía por almacenamiento de polisacáridos tipo 1 (PSSM1): gen dominante, ~8% de portadores --- */
+function myoOf(h){if(h.my==null){const u=hstr((h.name||'')+'|pssm1')%1000;h.my=u<4?2:u<80?1:0;}return h.my;}
+const myoTxt=n=>n===2?'P/P · afectado (dos copias)':n===1?'N/P · afectado (una copia)':'N/N · libre';
+function myoChild(m,s){const a=x=>Math.random()<myoOf(x)/2?1:0;return a(m)+a(s);}
+/* --- seguro de mortalidad y pérdida de uso --- */
+const insOf=h=>{const o=G.ins&&G.ins[h.id];return o&&o.s===curSeason()?o:null;};
+const insPremium=h=>Math.max(200,Math.round(horseValue(h)*INS_P/50)*50);
+function insPay(h,why){
+  const o=insOf(h);if(!o)return 0;
+  delete G.ins[h.id];
+  if(h.dpr===G.week){(G.news=G.news||[]).unshift('S'+G.week+' · 🛡 La aseguradora rechazó el pago por '+h.name+': tenía sustancias prohibidas');return 0;}
+  G.money+=o.v;addTx('Seguro: '+why,h,o.v,'Aseguradora');return o.v;
+}
+/* --- lesiones típicas del cuarto de milla --- */
+function injPick(h){
+  const w=INJ.map(t=>t.w*(t.id==='per'?(h.age<156?3:0.15):1)*(t.id==='tyu'?(myoOf(h)?5:1):1));
+  let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<INJ.length;i++){r-=w[i];if(r<=0)return INJ[i];}return INJ[0];
+}
+function healthHTML(h){
+  if(h.age<8)return '';
+  let s=`<div class="title" style="color:var(--muted)">🩺 Salud · ${VET}</div>`;
+  if(h.status==='race'&&!h.inj)s+=(h.sore?soreLine(h):'<div class="sub">✅ Sano: trota sin molestias.</div>');
+  if(h.bldK)s+=`<div class="sub" style="margin-top:4px">🩸 <b>Sangrador confirmado.</b> Sin Lasix puede volver a sangrar en carrera y perder mucho terreno. ${h.lx?'<b>Lasix aplicado para la próxima carrera ✔</b>':''}</div>${h.status==='race'&&!h.lx?`<button class="btn sm gold" data-act="lasix" data-id="${h.id}" style="margin-top:4px" ${G.money<LASIX?'disabled':''}>💉 Lasix (furosemida, legal) · ${fmt(LASIX)}</button>`:''}`;
+  s+=`<div class="kv" style="margin-top:4px"><span>🧬 Prueba genética PSSM1 (miopatía)</span><b>${h.myT?myoTxt(myoOf(h)):`<button class="btn sm ghost" data-act="gtest" data-id="${h.id}" ${G.money<GTEST?'disabled':''}>Hacer prueba · ${fmt(GTEST)}</button>`}</b></div>`;
+  if(h.myT&&myoOf(h))s+=`<div class="sub">Es hereditaria y dominante: tiene más riesgo de “amarrarse” (miopatía de esfuerzo) y la puede pasar a sus hijos.</div>`;
+  if(h.status==='race'){const o=insOf(h);
+    s+=o?`<div class="kv"><span>🛡 Seguro de mortalidad y pérdida de uso</span><b>Asegurado por ${fmt(o.v)}</b></div><div class="sub">Vigente hasta el fin de la temporada ${o.s}. No paga si el caballo corrió con sustancias prohibidas.</div>`
+      :`<div class="kv"><span>🛡 Seguro de mortalidad y pérdida de uso<br><small class="sub">Paga su valor si muere o una lesión lo retira. ${INS_P*100}% del valor por temporada.</small></span><b><button class="btn sm ghost" data-act="insure" data-id="${h.id}" ${(h.inj||G.money<insPremium(h))?'disabled':''}>Asegurar · ${fmt(insPremium(h))}</button></b></div>${h.inj?'<div class="sub">No se asegura un caballo lesionado (lesión preexistente).</div>':''}`;}
+  return s;
+}
+
 function injHTML(h,clinic){
   const t=injOf(h);if(!t)return'';
   const tag=clinic?' data-c="1"':'';
-  let s=`<div class="note" style="margin-top:8px">🩹 <b>${t.name}</b> · gravedad ${SEV[t.sev]} · recuperación: <b>${h.inj.wk} semana${h.inj.wk===1?'':'s'}</b>${h.inj.op?' (operado)':''}${h.inj.tx?' (en tratamiento)':''}.<br>${t.sev>=3&&!h.inj.op?'Sin cirugía, las secuelas lo retirarán de las pistas al terminar el reposo.':'Volverá a competir al recuperarse.'}</div><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">`;
+  if(h.inj.dx===false)return `<div class="note" style="margin-top:8px">🩻 <b>Cojera en estudio</b> · ${h.inj.wk} semana${h.inj.wk===1?'':'s'} de reposo mínimo. Sin diagnóstico no se sabe qué tiene ni qué tratamiento necesita.</div><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn sm gold" style="flex:1" data-act="injdx" data-id="${h.id}"${tag} ${G.money<VET_DX?'disabled':''}>🩻 Radiografía y ultrasonido<br>${fmt(VET_DX)}</button>${h.age>=8?`<button class="btn sm ghost" style="flex:1" data-act="injretire" data-id="${h.id}"${tag}>Retirar a ${h.sex==='H'?'yegua de cría':'semental'}</button>`:''}</div>`;
+  let s=`<div class="note" style="margin-top:8px">🩹 <b>${t.name}</b> · gravedad ${SEV[t.sev]} · recuperación: <b>${h.inj.wk} semana${h.inj.wk===1?'':'s'}</b>${h.inj.op?' (operado)':''}${h.inj.tx?' (en tratamiento)':''}${h.inj.rh?' · 🏊 en rehabilitación':''}.<br>${t.sev>=3&&!h.inj.op?'Sin cirugía, las secuelas lo retirarán de las pistas al terminar el reposo.':t.sev===1?'Lesión leve: sana completa, sin secuelas.':'Volverá a competir al recuperarse.'}${insOf(h)?' 🛡 Asegurado.':''}</div><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">`;
   if(t.tx&&!h.inj.tx)s+=`<button class="btn sm gold" style="flex:1" data-act="injtx" data-id="${h.id}"${tag} ${G.money<t.tx.cost?'disabled':''}>${t.tx.n}<br>${fmt(t.tx.cost)} · recuperación a la mitad</button>`;
-  if(t.surg&&!h.inj.op)s+=`<button class="btn sm gold" style="flex:1" data-act="injsurg" data-id="${h.id}"${tag} ${G.money<t.surg.cost?'disabled':''}>🏥 ${t.surg.n}<br>${fmt(t.surg.cost)} · ${t.surg.wk} semanas</button>`;
+  if(t.surg&&!h.inj.op)s+=`<button class="btn sm gold" style="flex:1" data-act="injsurg" data-id="${h.id}"${tag} ${G.money<t.surg.cost?'disabled':''}>🏥 ${t.surg.n}<br>${fmt(t.surg.cost)} · ${t.surg.wk} sem · éxito ${Math.round(t.surg.ok*100)}%</button>`;
+  if(t.sev>=2&&!h.inj.rh&&(t.sev<3||h.inj.op))s+=`<button class="btn sm gold" style="flex:1" data-act="injrh" data-id="${h.id}"${tag} ${G.money<VET_RH?'disabled':''}>🏊 Rehabilitación (alberca y caminadora)<br>${fmt(VET_RH)} · recupera el doble de rápido y la mitad de la secuela</button>`;
   if(h.age>=8)s+=`<button class="btn sm ghost" style="flex:1" data-act="injretire" data-id="${h.id}"${tag}>Retirar a ${h.sex==='H'?'yegua de cría':'semental'}</button>`;
   return s+'</div>';
 }
@@ -1223,8 +1348,8 @@ function labSheet(){
 }
 function clinicSheet(){
   const inj=G.horses.filter(h=>h.inj);
-  let s=`<div class="row"><h3>🏥 Clínica veterinaria</h3></div><div class="sub">Veterinaria oficial: <b>${VET}</b>. Las lesiones leves y moderadas se recuperan con reposo o tratamiento. Las graves requieren cirugía o terminan en retiro. Las fracturas catastróficas retiran al caballo de inmediato.</div>`;
-  if(!inj.length)s+='<div class="note" style="margin-top:10px">Ningún caballo lesionado. Mantén sus herraduras al día y no los corras con poca condición para reducir el riesgo.</div>';
+  let s=`<div class="row"><h3>🏥 Clínica veterinaria</h3></div><div class="sub">Veterinaria oficial: <b>${VET}</b>. Las lesiones leves sanan completas con reposo o tratamiento. Las moderadas y graves necesitan diagnóstico por imagen (radiografía y ultrasonido) para saber qué tienen; las graves requieren cirugía, que no siempre sale bien, o terminan en retiro. La rehabilitación acelera la recuperación. Las fracturas catastróficas retiran al caballo de inmediato: para eso existe el seguro.</div>`;
+  if(!inj.length)s+='<div class="note" style="margin-top:10px">Ningún caballo lesionado. Mantén sus herraduras al día, no los corras cansados y atiende las molestias (cojeras) antes de inscribirlos: son los mayores factores de riesgo.</div>';
   s+=inj.map(h=>`<div class="card" style="background:#fff;margin-top:10px"><div class="h">${esc(h.name)}</div>${injHTML(h,true)}</div>`).join('');
   openSheet(s+'<button class="btn ghost" data-act="close">Cerrar</button>');
 }
@@ -1240,11 +1365,13 @@ const PROGS=DISTS.map(D=>{const w=weights(D);const f=x=>Math.max(0,Math.min(3,Ma
 const DOPE_FINE=100000;
 /* Cada cuadra rival decide por sí misma: 60% son limpias, 30% arriesgan muy poco y 10% juegan sucio. Si las cachan, se limpian por 26 semanas. */
 const dopeLvl=st=>{if(!st)return 0;if(st.dope==null){const r=hs(st.name)%100;st.dope=r<60?0:r<90?0.0006:0.003;}return(st.cool>0)?0:st.dope;};
+/* clase A = la más grave. Multa = % de la bolsa (con mínimo), × reincidencia; suspensión del caballo y del entrenador */
 const DRUGS=[
- {id:'bic',name:'Alcalinizante prohibido',cost:2500,boost:3.5,det:0.25},
- {id:'est',name:'Estimulante prohibido',cost:6000,boost:6,det:0.45},
- {id:'ana',name:'Anabólico prohibido',cost:10000,boost:9,det:0.6}];
-const eligible=h=>h.status==='race'&&!h.inj&&!h.sus&&!h.listed&&h.age>=8&&h.cond>=40&&(h.rs||0)<MAXRS;
+ {id:'bic',name:'Alcalinizante prohibido',cost:2500,boost:3.5,det:0.25,cls:'C',fp:0.10,fmin:5000,sus:8,tr:2},
+ {id:'est',name:'Estimulante prohibido',cost:6000,boost:6,det:0.45,cls:'B',fp:0.25,fmin:15000,sus:16,tr:6},
+ {id:'ana',name:'Anabólico prohibido',cost:10000,boost:9,det:0.6,cls:'A',fp:0.40,fmin:25000,sus:26,tr:12}];
+function dopePen(dk,purse){const mult=1+(G.dopeN||0);return{fine:Math.round(Math.max(dk.fmin,purse*dk.fp)*mult/50)*50,sus:dk.sus,tr:dk.tr,mult};}
+const eligible=h=>h.status==='race'&&!h.inj&&!h.sus&&h.vetOut!==G.week&&!h.listed&&h.age>=8&&h.cond>=40&&(h.rs||0)<MAXRS;
 const isMare=h=>h.sex==='H'&&h.status==='retired'&&!h.listed&&!h.preg&&h.rest<=0&&h.age>=8;
 const snapDist=d=>DISTS.reduce((b,x)=>Math.abs(Math.log(d/x))<Math.abs(Math.log(d/b))?x:b,DISTS[0]);
 const dRound=snapDist;
@@ -1259,6 +1386,7 @@ function status(h){
   if(h.listed)return'<span class="badge r">En subasta</span>';
   if(h.inj)return`<span class="badge r">🩹 Lesionado · ${h.inj.wk} sem</span>`;
   if(h.sus)return`<span class="badge r">⛔ Suspendido · ${h.sus} sem</span>`;
+  if(h.status==='race'&&(h.sore||0)>=2&&!isFoal(h))return`<span class="badge r">⚠️ Cojea · grado ${h.sore}</span>`;
   if(isFoal(h))return'<span class="badge y">Potro</span>';
   if(h.preg)return`<span class="badge y">Preñada · ${h.preg.weeks} sem</span>`;
   if(h.status==='retired'){if(h.sex==='H')return'<span class="badge k">Yegua de cría</span>';return h.stud&&h.stud.on?'<span class="badge g">Semental · en servicio</span>':'<span class="badge k">Semental</span>';}
@@ -1278,7 +1406,7 @@ function errReport(e,where){
 }
 function errPanel(e){
   errReport(e,'pantalla '+UI.tab);const r=window.__err||{};
-  const rep='Quarter Horse V35 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
+  const rep='Quarter Horse V38 · '+(r.where||'')+' · semana '+r.week+'\n'+r.msg+'\n'+r.stack;
   const m=$('#main');if(!m)return;
   m.innerHTML=`<div class="card"><div class="h">⚠️ Esta pantalla tuvo un problema</div><div class="sub" style="margin:6px 0">Tu partida está a salvo. Puedes volver a la Cuadra o exportar un respaldo. Si se repite, copia el reporte y mándaselo a Claude.</div>
   <textarea readonly style="width:100%;height:110px;font-size:10px;border-radius:8px;padding:6px;box-sizing:border-box">${esc(rep)}</textarea>
@@ -1420,7 +1548,7 @@ function ventaPhoto(h){const age=h.age<8?'Potrillo':(h.age<104?'1 Año':Math.flo
 function horseCard(h){
   return `<div class="card tap" data-act="horse" data-id="${h.id}">${phHorse(h)}
     <div class="row"><span class="dot" style="background:${COAT_HEX[h.coat]}"></span><div class="h">${flg(h)} ${esc(h.name)}</div><span class="sub">${h.sex==='H'?'♀':'♂'}</span><span class="sp"></span>${status(h)}</div>
-    <div class="sub" style="margin:2px 0 4px">${ageText(h)} · ${idealTxt(h)} · Rating ${Math.round(rating(h))}${h.si?' · SI '+h.si:''}</div>
+    <div class="sub" style="margin:2px 0 4px">${ageText(h)} · ${idealTxt(h)} · Rating ${Math.round(rating(h))}${h.si?' · '+siTag(h.si):''}</div>${soreLine(h)}
     ${statBars(h)}${bar('Condición',h.cond,'c')}${formLine(h)}<div class="sub" style="margin:2px 0 4px">Carreras esta temporada: <b>${h.rs||0}/${MAXRS}</b>${(h.rs||0)>=MAXRS?' · <span class="warn">límite alcanzado</span>':''}</div>
     <div class="sub" style="margin-top:6px">${h.races} carreras · ${h.wins} victorias${h.tw&&h.tw.gp?` (${h.tw.gp} Clásico${h.tw.gp>1?'s':''})`:''} · temporada ${fmt(h.earnS||0)} · total ${fmt(h.earn)}</div>
   </div>`;
@@ -1679,7 +1807,7 @@ function rCrianza(){
     const mare=H(UI.mare);const rel=mare&&related(mare,s);
     return `<div class="card tap ph2" data-act="picksire" data-id="${s.id}" style="${UI.sire===s.id?'outline:3px solid var(--gold)':''}">${phImg('semental',s.coat)}
       <div class="row"><span class="dot" style="background:${COAT_HEX[s.coat]}"></span><div class="h">${flg(s)} ${esc(s.name)}</div><span class="sp"></span><b>${fmt(sireCost(s))}</b></div>
-      <div class="sub">${idealTxt(s)} · Rating ${Math.round(rating(s))} · SI ${siShow(s)} ${isRS(s)?`· ${esc(stName(s.sid))} · demanda ${rsDemand(s)}`:''} ${rel?'· <span class="warn">Parentesco</span>':''}${sirePrestige(s.name)>1&&s.status!=='retired'?` · <b style="color:#9a6a00">📰 ×${sirePrestige(s.name).toFixed(2)} hijos ganadores</b>`:''}</div>${(()=>{const mk=G.horses.filter(x=>x.sireName===s.name&&x.id!==s.id);const tk=topKids(s.name,3);
+      <div class="sub">${idealTxt(s)} · Rating ${Math.round(rating(s))} · ${siTag(siShow(s))} ${isRS(s)?`· ${esc(stName(s.sid))} · demanda ${rsDemand(s)}`:''} ${rel?'· <span class="warn">Parentesco</span>':''}${sirePrestige(s.name)>1&&s.status!=='retired'?` · <b style="color:#9a6a00">📰 ×${sirePrestige(s.name).toFixed(2)} hijos ganadores</b>`:''}</div>${(()=>{const mk=G.horses.filter(x=>x.sireName===s.name&&x.id!==s.id);const tk=topKids(s.name,3);
         return `<div class="sub" style="margin-top:4px">${mk.length?`🐴 Tus hijos (${mk.length}): <b>${esc(mk.slice(0,4).map(x=>x.name).join(', '))}</b>${mk.length>4?'…':''}<br>`:''}${tk.length?`🏇 Mejores hijos en pista: ${tk.map(k=>`<b>${esc(k.n)}</b> (${fmt(kSe(k))} esta temp.)`).join(', ')}`:'Sus hijos aún no han corrido.'}</div><button class="btn ghost sm" style="margin-top:6px" data-act="kids" data-v="${esc(s.name)}">🏇 Ver todos sus hijos</button>`;})()}</div>`;}).join('');
 
   h+='<div class="title">3 · Resultado esperado</div>'+predictionHTML();
@@ -1713,7 +1841,7 @@ function sireCost(s){
 }
 function foalTiers(m,s){
   const p=predict(m,s),pr=basePower(p.stats,p.dist),c=[0,0,0,0],N=300;
-  for(let i=0;i<N;i++){const f=breed(m,s),d=rating(f)-pr;c[d<-6?0:d<0?1:d<6?2:3]++;}
+  for(let i=0;i<N;i++){const f=breed(m,s,true),d=rating(f)-pr;c[d<-6?0:d<0?1:d<6?2:3]++;}
   const r=c.map(x=>Math.round(x*100/N));return r;
 }
 function predictionHTML(){
@@ -1727,16 +1855,21 @@ function predictionHTML(){
   const NT=foalTiers(m,s),nk=nickKnown(m,s);
   let h=`<div class="card"><div class="row"><div class="h">Potro de ${esc(m.name.split(' ')[0])} × ${esc(s.name.split(' ')[0])}</div></div>
     <div class="row" style="margin:6px 0"><span class="badge ${cls}">${lab}</span></div>
-    <div class="kv"><span>Techo genético de este cruce</span><b>${Math.round(p.ceil)}</b></div>
-    <div class="kv"><span>Bono por afinidad</span><b>${p.bonus>=0?'+':''}${p.bonus.toFixed(1)} a cada stat</b></div>
-    <div class="kv"><span>Variación (±)</span><b>${p.sigma.toFixed(1)} pts</b></div>
+    <div class="sub" style="margin:8px 0 4px">🧬 <b>Valor genético estimado (VGE)</b> · lo que cada padre realmente transmite, no lo que corrió</div>
+    <table class="ped" style="font-size:12px;margin-bottom:6px"><tr><td></td><td class="ps"><b>${esc(s.name.split(' ')[0])}</b></td><td class="pm"><b>${esc(m.name.split(' ')[0])}</b></td><td><b>Potro</b></td></tr>
+    ${STATS.map(([k,l])=>`<tr><td>${l}<br><small>h² ${GEN.H2[k].toFixed(2)}</small></td><td class="ps">${Math.round(p.ebv.s[k])}<br><small>${Math.round(s[k])} corre · ${Math.round(p.acc.s[k]*100)}%</small></td><td class="pm">${Math.round(p.ebv.d[k])}<br><small>${Math.round(m[k])} corre · ${Math.round(p.acc.d[k]*100)}%</small></td><td><b>${Math.round(p.statsShown[k])}</b><br><small>± ${p.sd[k].toFixed(0)}</small></td></tr>`).join('')}</table>
+    <div class="sub" style="margin-bottom:6px">El % es la <b>exactitud</b> del VGE: sube si conoces a los padres del caballo y llega a 95% en sementales probados con miles de hijos.</div>
+    <div class="kv"><span>🩸 Consanguinidad (Wright)${p.com.length?`<br><small class="sub">En común: ${p.com.slice(0,3).map(c=>esc(c.n)).join(', ')}</small>`:''}</span><b class="${p.F>=0.0625?'warn':''}">${(p.F*100).toFixed(1)}%${p.F>0?` · −${(GEN.ID*p.F*100).toFixed(1)} pts`:''}</b></div>
+    ${p.F>=0.0625?'<div class="note" style="margin:4px 0">⚠️ Cruza muy cerrada: por encima de 6.25% la depresión por consanguinidad baja al potro y su variación genética.</div>':''}
+    <div class="kv"><span>Variación del potro (±1 desviación)</span><b>${p.sigma.toFixed(1)} pts</b></div>
+    <div class="kv"><span>🧬 Riesgo de miopatía PSSM1</span><b>${m.myT&&(s.myT||!H(s.id))?Math.round((1-(1-myoOf(m)/2)*(1-myoOf(s)/2))*100)+'%':`<small>Haz la prueba genética a ${H(s.id)?'ambos':'la yegua'}</small>`}</b></div>
     <div class="kv"><span>Rating esperado</span><b>${Math.round(fakeR)}</b></div>
     <div class="kv"><span>⏳ Productividad por edad<br><small class="sub">${esc(m.name.split(' ')[0])} ${Math.round(vigor(m)*100)}% · ${esc(s.name.split(' ')[0])} ${Math.round(vigor(s)*100)}%</small></span><b>${Math.round(p.vg*100)}%</b></div>
     <div class="kv"><span>🧬 Afinidad de líneas (nick)</span><b>${nk===null?'sin descubrir':(nk>0?'✔ +':nk<0?'✖ ':'▬ ')+nk}</b></div>
     <div class="sub" style="margin:6px 0 2px">🎲 Lo que puede salir (la genética decide):</div>
     <div class="kv"><span>💥 Excelente</span><b>${NT[3]}%</b></div><div class="kv"><span>👍 Bueno</span><b>${NT[2]}%</b></div><div class="kv"><span>😐 Regular</span><b>${NT[1]}%</b></div><div class="kv"><span>👎 Malo</span><b>${NT[0]}%</b></div>
-    <div class="sub">Padres finos no aseguran un potro fino: cada cruce es una tirada.</div>`;
-  h+=STATS.map(([k,l])=>bar(l+' (±'+p.sigma.toFixed(0)+')',p.statsShown[k])).join('');
+    <div class="sub">Padres finos no aseguran un potro fino: cada potro hereda una mitad al azar de cada padre (muestreo mendeliano).</div>`;
+  h+=STATS.map(([k,l])=>bar(l+' (±'+p.sd[k].toFixed(0)+')',p.statsShown[k])).join('');
   const total=cost+VET_BREED;
   h+=`<div class="kv"><span>Servicio del semental</span><b>${fmt(cost)}</b></div>
     <div class="kv"><span>Servicio veterinario<br><small class="sub">🩺 Veterinario oficial ${VET}</small></span><b>${fmt(VET_BREED)}</b></div>
@@ -1761,7 +1894,7 @@ function rMercado(){
     h+=`<div class="chips"><span class="sub" style="align-self:center">Ordenar por precio:</span><button class="chip ${UI.asort==='asc'?'on':''}" data-act="asort" data-v="asc">Menor a mayor ↑</button><button class="chip ${UI.asort==='desc'?'on':''}" data-act="asort" data-v="desc">Mayor a menor ↓</button></div>`;
     h+=aSort(G.auction.filter(a=>(flt==='all'||a.lot===flt)&&(flt!=='usa'||(UI.usak||'all')==='all'||a.usaK===UI.usak))).map(a=>`<div class="card ph2">${phImg((['foal','fut','sel'].includes(a.lot)||(a.lot==='usa'&&a.usaK==='foal'))?'potro':(a.lot==='stal'||(a.lot==='usa'&&a.usaK==='stal'))?'semental':(a.lot==='mare'||(a.lot==='usa'&&a.usaK==='mare'))?'yegua':'cuadra',a.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[a.coat]}"></span><div class="h">${flg(a)} ${esc(a.name)}</div><span class="sub">${a.sex==='H'?'♀':'♂'}</span><span class="sp"></span><b>${fmt(a.price)}</b></div>
       <div class="row" style="margin:4px 0"><span class="badge ${a.lot==='stal'||a.lot==='mare'||a.lot==='sel'||a.lot==='usa'?'k':(a.lot==='foal'||a.lot==='fut')?'y':'g'}">${a.lot==='usa'?'🇺🇸 Heritage Place · '+({stal:'Semental',mare:'Yegua de cría',share:'Parte de sindicato (25%)',foal:'Potro recién nacido',run:'Corredor'}[a.usaK]||(a.status==='race'?'Corredor':'Caballo')):(LOT_LABEL[a.lot]||'Corredor')}</span></div>
-      <div class="sub" style="margin:2px 0 4px">${ageText(a)} · ${idealTxt(a)} · Rating ${Math.round(rating(a))}${a.si?' · SI '+a.si:''}${a.status==='retired'?` · ${a.races} carreras, ${a.wins} victorias`:''}<br>${a.usaWin?`<br>🏆 Ganador del <b>${a.usaWin}</b> (EE.UU.)`:''}<br>Consigna: ${esc(a.seller)} · Padres: ${esc(a.sireName)} × ${esc(a.damName)}</div>${statBars(a)}
+      <div class="sub" style="margin:2px 0 4px">${ageText(a)} · ${idealTxt(a)} · Rating ${Math.round(rating(a))}${a.si?' · '+siTag(a.si):''}${a.status==='retired'?` · ${a.races} carreras, ${a.wins} victorias`:''}<br>${a.usaWin?`<br>🏆 Ganador del <b>${a.usaWin}</b> (EE.UU.)`:''}<br>Consigna: ${esc(a.seller)} · Padres: ${esc(a.sireName)} × ${esc(a.damName)}</div>${statBars(a)}
       <button class="btn gold" data-act="buy" data-id="${a.id}" ${G.money<a.price?'disabled':''}>Comprar</button></div>`).join('')+'<button class="btn ghost" data-act="history">📈 Historial de precios y ventas</button>'||'<div class="empty">Sin lotes de este tipo esta semana.</div>';
     return h;
   }
@@ -1778,7 +1911,7 @@ function rMercado(){
       h+=`<div class="title">${silk(st.c1,st.c2)} ${esc(st.name)} <span class="badge k">${PF[pfOf(si)][0]} ${PF[pfOf(si)][1]}</span> <span class="badge ${stCash(st)<80000?'r':'g'}">💵 ${fmt(Math.round(stCash(st)/1000)*1000)}</span>${st.brk?` <span class="badge y">🏦 ×${st.brk}</span>`:''}</div>`;
       if(!ls.length)h+='<div class="sub">Sin sementales por ahora.</div>';
       h+=ls.map(s=>{const sold=(s.bk||0)>=RS_CAP;const mi=G.myShares&&G.myShares[s.id];return `<div class="card ph2">${phImg('semental',s.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[s.coat]}"></span><div class="h">${flg(s)} ${esc(s.name)}</div>${s.syn?'<span class="badge k">🤝 Sindicato</span>':''}<span class="sp"></span><b>${fmt(sireCost(s))}</b></div>
-        <div class="sub" style="margin:2px 0 4px">Ideal ${dRound(s.dist)} yd · Rating ${Math.round(rating(s))} · SI ${siShow(s)} · ${s.wins} victorias · demanda <b>${rsDemand(s)}</b> (${s.bk||0}/${RS_CAP} yeguas) · + ${fmt(VET_BREED)} veterinario</div>${statBars(s)}
+        <div class="sub" style="margin:2px 0 4px">Ideal ${dRound(s.dist)} yd · Rating ${Math.round(rating(s))} · ${siTag(siShow(s))} · ${s.wins} victorias · demanda <b>${rsDemand(s)}</b> (${s.bk||0}/${RS_CAP} yeguas) · + ${fmt(VET_BREED)} veterinario</div>${statBars(s)}
         ${s.syn?`<div class="sub">Socios: ${s.syn.map(i=>esc(G.stables[i].name)).join(', ')}${mi?' y <b>tú</b>':''}${mi?` · tus 2 servicios gratis: ${Math.max(0,2-((synUse(s)||{}).un||0))}/2, extras a mitad de precio`:''}</div>`:''}${(s.synOpen&&!mi)?`<button class="btn gold" style="margin:4px 0" data-act="buyshare" data-id="${s.id}">🤝 Comprar 25% del sindicato · ${fmt(s.synPrice||synPrice(s))}<br><small>precio fijado por ${esc(stName(s.sid))}</small></button>`:''}<div class="row" style="gap:6px"><button class="btn" style="flex:2" data-act="crosswith" data-id="${s.id}" data-leg="2" ${sold?'disabled':''}>${sold?'Agotado':'Cruzar con una de mis yeguas'}</button><button class="btn ghost" style="flex:1" data-act="kids" data-v="${esc(s.name)}">🏇 Hijos</button></div></div>`;}).join('');
     });
     return h;
@@ -1786,7 +1919,7 @@ function rMercado(){
   if(UI.mtab==='leg'){
     h+=`<div class="note">🧬 <b>Genética</b>: pagas una sola vez por una línea y se aplica a todos tus futuros potros (no hay cruza directa con leyendas). Línea de leyenda: efecto fuerte y distancia heredada. Línea local: más barata y de efecto menor. Espacios activos: <b>${(G.gen&&G.gen.act.length)||0}/${genSlots()}</b> (suben con el laboratorio).</div>`;
     const gl=(l,title)=>`<div class="title">${title}</div>`+l.map(sx=>{const own=G.gen&&G.gen.own.some(x=>x.id===sx.id),c=genCost(sx);return `<div class="card ph2">${phImg('semental',sx.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[sx.coat]}"></span><div class="h">${flg(sx)} ${esc(sx.name)}</div>${sx.legend?`<span class="badge k">${sx.cat||'Leyenda'}</span>`:`<span class="badge">${sx.o==='us'?'🇺🇸 EE.UU.':'🇲🇽 México'}</span>`}<span class="sp"></span><b>${fmt(c)}</b></div>
-      <div class="sub" style="margin:2px 0 4px">Ideal ${sx.dist} yd · Rating ${Math.round(rating(sx))} · SI ${siShow(sx)}</div>${sx.bio?`<div class="sub" style="margin-bottom:4px">${esc(sx.bio)}</div>`:''}${statBars(sx)}
+      <div class="sub" style="margin:2px 0 4px">Ideal ${sx.dist} yd · Rating ${Math.round(rating(sx))} · ${siTag(siShow(sx))}</div>${sx.bio?`<div class="sub" style="margin-bottom:4px">${esc(sx.bio)}</div>`:''}${statBars(sx)}
       ${own?'<button class="btn ghost" disabled>✅ Línea ya comprada</button>':`<button class="btn ${sx.legend?'gold':''}" data-act="buygen" data-id="${sx.id}" ${G.money<c?'disabled':''}>🧬 Comprar genética</button>`}${sx.legend?`<button class="btn ghost" data-act="kids" data-v="${esc(sx.name)}">🏇 Hijos</button>`:''}</div>`;}).join('');
     h+=gl(studs(),'Locales · temporada '+curSeason())+gl(LEGENDS,'Leyendas');
     return h;
@@ -1795,7 +1928,7 @@ function rMercado(){
   if(UI.mtab==='studs')h+=`<div class="note">Roster de la <b>temporada ${curSeason()}</b>: sementales de 🇲🇽 México y 🇺🇸 Estados Unidos. Cada temporada llegan otros sementales, con otros valores. Para mejorar de verdad a tus potros invierte en <b>🧬 genética</b>.</div>`;
   if(false)h+='<div class="note">⭐ Los grandes del cuarto de milla, pura sangre que dieron servicio al cuarto de milla y sementales actuales e históricos. Hechos históricos de cada caballo; los atributos y la distancia ideal en el juego son estimados. Cada servicio cuesta una fortuna.</div>';
   h+=list.map(s=>`<div class="card ph2">${phImg('semental',s.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[s.coat]}"></span><div class="h">${flg(s)} ${esc(s.name)}</div>${s.legend?`<span class="badge k">${s.cat||'Leyenda'}</span>`:''}<span class="sp"></span><b>${fmt(sireCost(s))}</b></div>
-    <div class="sub" style="margin:2px 0 4px">Ideal ${s.dist} yd · Rating ${Math.round(rating(s))} · SI ${siShow(s)} · costo por servicio (+ ${fmt(VET_BREED)} veterinario oficial)</div>${s.bio?`<div class="sub" style="margin-bottom:4px;color:#4a3c20">${esc(s.bio)}</div>`:''}${statBars(s)}
+    <div class="sub" style="margin:2px 0 4px">Ideal ${s.dist} yd · Rating ${Math.round(rating(s))} · ${siTag(siShow(s))} · costo por servicio (+ ${fmt(VET_BREED)} veterinario oficial)</div>${s.bio?`<div class="sub" style="margin-bottom:4px;color:#4a3c20">${esc(s.bio)}</div>`:''}${statBars(s)}
     ${topKids(s.name,1).length?`<div class="sub" style="margin-bottom:4px">🏇 Mejor hijo: <b>${esc(topKids(s.name,1)[0].n)}</b> · ${fmt(kSe(topKids(s.name,1)[0]))} esta temporada</div>`:''}
     <div class="row" style="gap:6px"><button class="btn" style="flex:2" data-act="crosswith" data-id="${s.id}" data-leg="0">Cruzar con una de mis yeguas</button><button class="btn ghost" style="flex:1" data-act="kids" data-v="${esc(s.name)}">🏇 Hijos</button></div></div>`).join('');
   return h;
@@ -1808,7 +1941,7 @@ function kidInfo(name){
   const st=live?stName(live.sid):(e?e.st:(k?k.st:'—'));
   let s=`<h3>${(k&&k.gp>0)||(e&&e.gp>0)?'🏆 ':''}${esc(name)} <small class="sub">${((live&&live.sex)||(e&&e.sx)||(k&&k.sx))==='H'?'♀':'♂'}</small></h3><div class="sub">Cuadra actual: <b>${esc(st)}</b>${e?` · ${e.bred?'criado por ti':'vendido por ti'} en la temporada ${e.s0}`:''}</div>`;
   if(live){
-    s+=`<div class="sub" style="margin:4px 0">${ageText(live)} · ${idealTxt(live)} · Rating ${Math.round(rating(live))}${live.si?' · SI '+live.si:''}${live.inj?' · 🩹 lesionado':''}${live.status==='retired'?vigTxt(live):''}${live.lost?' · 📉 secuelas −'+live.lost+' pts':''}${(live.rest||0)>0?' · 😌 descansando':''}</div>`+statBars(live)+formLine(live)+(live.gl&&live.gl.length?`<div class="sub" style="margin-top:4px">🧬 Línea genética: <b>${live.gl.map(esc).join(', ')}</b></div>`:'');
+    s+=`<div class="sub" style="margin:4px 0">${ageText(live)} · ${idealTxt(live)} · Rating ${Math.round(rating(live))}${live.si?' · '+siTag(live.si):''}${live.inj?' · 🩹 lesionado':''}${live.status==='retired'?vigTxt(live):''}${live.lost?' · 📉 secuelas −'+live.lost+' pts':''}${(live.rest||0)>0?' · 😌 descansando':''}</div>`+statBars(live)+formLine(live)+(live.gl&&live.gl.length?`<div class="sub" style="margin-top:4px">🧬 Línea genética: <b>${live.gl.map(esc).join(', ')}</b></div>`:'');
     s+=`<div class="kv"><span>Carreras esta temporada</span><b>${live.rs||0} / ${MAXRS}</b></div><div class="kv"><span>Ganado esta temporada</span><b>${fmt(live.earnS||0)}</b></div>`;
     s+=`<div class="kv"><span>Carrera total</span><b>${live.races||0} carreras · ${live.wins||0} 🥇 · ${fmt(live.earn||0)}</b></div>`;
     if(live.tw&&live.tw.gp)s+=`<div class="kv"><span>Clásicos ganados</span><b>🏆 ${live.tw.gp}</b></div>`;
@@ -1902,10 +2035,11 @@ function showHorse(id){
   <div class="kv"><span>Madre</span><b>${esc(h.damName)}</b></div>
   <div class="kv"><span>Reputación (afecta el precio)</span><b>×${repMult(h).toFixed(2)}</b></div>
   <div class="kv"><span>Victorias: Clásicos / Allowance / Maiden</span><b>${h.tw?h.tw.gp||0:0} / ${h.tw?h.tw.clasico||0:0} / ${h.tw?h.tw.cond||0:0}</b></div>
-  <div class="kv"><span>Speed Index (mejor)</span><b>${h.si?h.si+' <small>· última '+(h.siLast||h.si)+'</small>':'sin correr'}</b></div>
+  <div class="kv"><span>Speed Index (mejor)<br><small class="sub">100 = tiempo de clásico · AA 75–89 · AAA 90–99 · AAA+ 100+</small></span><b>${h.si?siTag(h.si)+' <small>· última '+(h.siLast||h.si)+'</small>':'sin correr'}</b></div>
   <div class="kv"><span>Valor de mercado</span><b>${fmt(val)}</b></div>`;
   if(h.sex==='H'&&h.status==='retired')s+=momKidsHTML(h);
   if(h.inj)s+=`<div class="title" style="color:var(--muted)">Clínica veterinaria · ${VET}</div>`+injHTML(h,false);
+  s+=healthHTML(h);
   if(h.status==='race'&&h.age>=8&&!h.listed){
     const doneP=h.phWeek===G.week,doneT=h.trWeek===G.week;
     s+=`<div class="title" style="color:var(--muted)">Fisioterapia · ${VET}</div><div class="sub">Recupera condición, baja el riesgo de lesión en la próxima carrera y acorta la recuperación de una lesión. Una sesión por semana.</div>
@@ -1914,11 +2048,12 @@ function showHorse(id){
     <div class="title" style="color:var(--muted)">Entrenamiento por distancia</div><div class="sub">Un entreno por semana; elige la distancia de tu próxima carrera. ${h.progRisk&&h.progRisk!==1?`Riesgo de lesión actual ×${h.progRisk.toFixed(2)}.`:''}</div>
     <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${PROGS.map(x=>`<button class="btn sm gold" style="flex:1 1 45%" data-act="prog" data-id="${h.id}" data-p="${x.id}" ${(doneT||G.money<x.cost||(x.cond<0&&h.cond<30-x.cond)||(h.inj&&x.id!=='rest'))?'disabled':''}>${x.ico} ${x.name}<br>${x.cost?fmt(x.cost):'Gratis'}</button>`).join('')}</div>
     <div class="sub" style="margin-top:4px">${PROGS.map(x=>`<b>${x.ico} ${x.name}:</b> ${x.desc}${x.cond>0?` (+${x.cond} condición)`:` (${x.cond} condición)`}.`).join('<br>')}</div>`;
-    if(trainable)s+=`<div class="title" style="color:#8c261b">Sustancias prohibidas</div><div class="note" style="background:#fbe4df;border-color:#b23a2e;color:#6b1c12">⚠ Dan un impulso grande en la próxima carrera, pero hay controles antidopaje: si te descubren pierdes el premio, pagas una multa de <b>${fmt(DOPE_FINE)}</b> y el caballo queda 6 semanas suspendido. Los ganadores siempre se revisan.</div>
+    if(trainable)s+=`<div class="title" style="color:#8c261b">Sustancias prohibidas</div><div class="note" style="background:#fbe4df;border-color:#b23a2e;color:#6b1c12">⚠ Dan un impulso en la próxima carrera, pero hay controles antidopaje: los ganadores siempre se revisan, más el 30% al azar, y el 100% si el caballo está en la lista veterinaria. Si te descubren: descalificación, multa de un % de la bolsa, suspensión del caballo y de tu entrenador, y el seguro no paga. Cada positivo de tu cuadra multiplica las multas siguientes.${G.dopeN?` <b>Tu cuadra tiene ${G.dopeN} positivo${G.dopeN>1?'s':''}: multas ×${1+G.dopeN}.</b>`:''}${h.vl?` <b>${esc(h.name)} está en la lista veterinaria (${h.vl} controles más).</b>`:''}</div>
     <div class="row" style="gap:6px;margin-top:6px">${DRUGS.map(x=>`<button class="btn sm red" style="flex:1" data-act="dope" data-id="${h.id}" data-p="${x.id}" ${(h.dopeId||G.money<x.cost)?'disabled':''}>${x.name.replace(' prohibido','')}<br>${fmt(x.cost)}</button>`).join('')}</div>
-    <div class="sub" style="margin-top:4px">${DRUGS.map(x=>`<b>${x.name}:</b> +${x.boost} rating, ${Math.round(x.det*100)}% de ser detectado en un control.`).join('<br>')}</div>${h.dopeId?`<div class="note" style="margin-top:8px">Aplicado: ${DRUGS.find(q=>q.id===h.dopeId).name} (efecto en la próxima carrera).</div>`:''}`;
+    <div class="sub" style="margin-top:4px">${DRUGS.map(x=>`<b>${x.name} (clase ${x.cls}):</b> +${x.boost} rating, ${Math.round(x.det*100)}% de ser detectado en un control. Multa ${Math.round(x.fp*100)}% de la bolsa (mín. ${fmt(x.fmin)}), ${x.sus} sem de suspensión, entrenador ${x.tr} sem.`).join('<br>')}</div>${h.dopeId?`<div class="note" style="margin-top:8px">Aplicado: ${DRUGS.find(q=>q.id===h.dopeId).name} (efecto en la próxima carrera).</div>`:''}`;
   }
   if(trainable){
+    if(G.trSus>0)s+=`<div class="note" style="margin-top:8px">⛔ Tu entrenador está suspendido ${G.trSus} semana${G.trSus>1?'s':''} más por dopaje: no puedes entrenar ni usar programas por distancia.</div>`;
     s+='<div class="title" style="color:var(--muted)">Entrenar (−15 condición)</div><div class="row" style="gap:6px">';
     for(const [k,l] of STATS){const c=trainCost(h,k);s+=`<button class="btn sm gold" style="flex:1" data-act="train" data-id="${h.id}" data-k="${k}" ${(G.money<c||h.cond<30||h[k]>=99)?'disabled':''}>${l}<br>${fmt(c)}</button>`;}
     s+='</div>';
@@ -1926,7 +2061,7 @@ function showHorse(id){
   if(trainable){
     const done=h.medWeek===G.week;
     s+=`<div class="title" style="color:var(--muted)">Veterinario deportivo · sueros y suplementos</div><div class="sub">🩺 Veterinario oficial: <b>${VET}</b></div>
-    <div class="sub">Para caballos en competencia. Recupera condición y puede dar un extra en la próxima carrera. Un tratamiento por semana.</div>
+    <div class="sub">Para caballos en competencia. Recuperan condición (no hacen correr más rápido: eso solo lo logran el entrenamiento y la genética). Un tratamiento por semana.</div>
     <div class="row" style="gap:6px;margin-top:6px">${MEDS.map(m=>`<button class="btn sm gold" style="flex:1" data-act="med" data-id="${h.id}" data-m="${m.id}" ${(done||G.money<m.cost)?'disabled':''}>${m.name}<br>${fmt(m.cost)}</button>`).join('')}</div>
     <div class="sub" style="margin-top:4px">${MEDS.map(m=>`<b>${m.name}:</b> ${m.desc}. +${m.cond} condición${m.boost?`, +${m.boost} rating en la próxima carrera`:''}.`).join('<br>')}</div>
     ${done?`<div class="note" style="margin-top:8px">Tratado esta semana (${esc(h.medName||'')}${h.medBoost?`, +${h.medBoost} rating en la próxima carrera`:''}).</div>`:''}`;
@@ -2121,6 +2256,10 @@ function startRace(rid,hid,hid2){
   const nE=h2?2:1;
   if(!r||!h||r.ran||G.money<r.fee*nE||!eligible(h)||!rOK(r,h)||(r.fut&&!(h.fut&&h.wins>0))||(r.cc&&gpWins(h)<2)||(r.aaf&&!fqOk(h,r.fk))||(r.aafq&&!(h.age<=AAF.MAXAGE&&!fqOk(h,r.fk))))return;
   if(h2&&(!pairOK(r)||!entryOK(r,h2)))return;
+  /* revisión veterinaria previa en el corral: los caballos que cojean pueden ser retirados (sin cobrar inscripción) */
+  {const out=[h,h2].filter(x=>x&&(x.sore||0)>=2&&Math.random()<0.45+0.25*(x.sore-2));
+   if(out.length){out.forEach(x=>{x.vetOut=G.week;});save();render();closeSheet();
+     openSheet(`<h3>🩺 Revisión previa</h3><p class="sub">${VET} revisó a ${out.map(x=>'<b>'+esc(x.name)+'</b>').join(' y ')} en el corral de la pista y ${out.length>1?'los retiró':'lo retiró'} de la carrera: cojea (grado ${out[0].sore}). No se cobró la inscripción.</p><p class="sub">Dale descanso o fisioterapia antes de volver a inscribirlo: correr cojo multiplica el riesgo de lesión.</p><button class="btn gold" data-act="close">Entendido</button>`);return;}}
   G.money-=r.fee*nE;r.ran=true;misDone('r');
   h.cond=clamp(h.cond-(20+r.D/30),0,100);if(h2)h2.cond=clamp(h2.cond-(20+r.D/30),0,100);
   const tr=TIERS.find(t=>t.id===r.tier);
@@ -2140,6 +2279,8 @@ function startRace(rid,hid,hid2){
     e.g=clamp(1-0.18*(e.h.start-50)/50-0.18*T(r.D)*(50-e.h.stamina)/50,0.75,1.25);
     e.phase=Math.random()*6;
   });
+  /* sangradores: sin Lasix pueden sangrar en carrera y perder terreno */
+  ents.forEach(e=>{if(!e.you)return;const x=e.h;if(bldOf(x)&&!x.lx&&Math.random()<0.35){e.T=+(e.T*1.012).toFixed(3);e.bled=true;}x.lx=false;if(x.dopeId)x.dpr=G.week;});
   const dopeK=h.dopeId?DRUGS.find(x=>x.id===h.dopeId):null;
   h.medBoost=0;h.dopeBoost=0;h.dopeId=null;h.jkB=0;if(h2){h2.medBoost=0;h2.dopeBoost=0;h2.dopeId=null;h2.jkB=0;}
   RACE={r,h,ents,done:false,skip:false,tr,start:0,snd:{},dope:dopeK};
@@ -2689,11 +2830,12 @@ function finishRace(){
   const {r,ents}=RACE;
   const D=r.D;
   const res=[...ents].sort((a,b)=>a.T-b.T);
+  if(r.tier==='gp')siLog(D,res[0].T);
   res.forEach(e=>{e.si=recSI(e.h,e.T,D);});
   try{addChron(r,res);}catch(_){}
   const mines=[];res.forEach((e,i)=>{if(e.you)mines.push({e,i});});
   const mine=mines.length?mines[0].i:-1;
-  res.forEach((e,i)=>{if(e.you&&e.dope){const tested=i===0||Math.random()<0.3;if(tested&&Math.random()<e.dope.det)e.caught=true;}});
+  res.forEach((e,i)=>{if(!e.you)return;const vl=(e.h.vl||0)>0;if(vl)e.h.vl--;if(e.dope){const tested=i===0||vl||Math.random()<0.3;if(tested&&Math.random()<e.dope.det)e.caught=true;}});
   const banners=[];
   res.forEach((e,i)=>{
     if(e.you){
@@ -2718,12 +2860,16 @@ function finishRace(){
       if(Math.random()<p&&!h.preg){const st=sellTo(h);G.money+=CLAIM;addTx('Reclamado',h,CLAIM,st.name);G.horses=G.horses.filter(x=>x.id!==h.id);
         cm=`<div class="recban" style="background:#f2d3ce;color:#8c261b">⚠ ¡${esc(h.name)} fue reclamado por ${esc(st.name)}! Recibes ${fmt(CLAIM)}.</div>`;}
     }
-    if(caught){G.money-=DOPE_FINE;h.sus=6;h.dopeCount=(h.dopeCount||0)+1;
-      cm+=`<div class="recban" style="background:#f2d3ce;color:#8c261b">🚫 ¡Control antidopaje positivo! ${esc(h.name)} (${dk.name}). Descalificado: pierdes el premio, multa de ${fmt(DOPE_FINE)} y 6 semanas de suspensión.</div>`;}
+    if(caught){const pen=dopePen(dk,r.purse);G.money-=pen.fine;h.sus=pen.sus;h.vl=3;h.dopeCount=(h.dopeCount||0)+1;G.dopeN=(G.dopeN||0)+1;G.trSus=Math.max(G.trSus||0,pen.tr);
+      cm+=`<div class="recban" style="background:#f2d3ce;color:#8c261b">🚫 ¡Control antidopaje positivo! ${esc(h.name)} (${dk.name}, clase ${dk.cls}). Descalificado: la bolsa se redistribuye entre los demás. Multa de ${fmt(pen.fine)}${pen.mult>1?` (reincidencia ×${pen.mult})`:''}, ${pen.sus} semanas de suspensión, tu entrenador queda suspendido ${pen.tr} semanas y el caballo entra a la lista veterinaria: controles en sus próximas 3 carreras.</div>`;}
     else if(dk)cm+=`<div class="sub" style="margin:6px 0">🧪 Control antidopaje: negativo.</div>`;
     if(G.horses.includes(h)&&!cm.includes('reclamado')){
+      if(e.bled){h.bldK=1;cm+=`<div class="recban" style="background:#f6e3c2;color:#7a4a00">🩸 ${esc(h.name)} sangró por la nariz en la carrera (hemorragia pulmonar por esfuerzo) y perdió terreno. Ya está registrado como sangrador: en su próxima carrera puede correr con Lasix.</div>`;}
       const it=rollInjury(h,D);h.physioRisk=1;h.progRisk=1;
-      if(it)cm+=`<div class="recban" style="background:#f2d3ce;color:#8c261b">🩹 ¡${esc(h.name)} se lesionó! ${it.name}${it.sev===4?' · queda retirado de las pistas y pasa a '+(h.sex==='H'?'yegua de cría':'semental'):' · gravedad '+SEV[it.sev]+'. Revisa la clínica veterinaria.'}${lossTxt(it)}</div>`;
+      if(!it){if(h.cond<40)soreAdd(h,1);if(Math.random()<0.10)soreAdd(h,1);}
+      if(it&&it.sev===4)cm+=`<div class="recban" style="background:#f2d3ce;color:#8c261b">🩹 ¡${esc(h.name)} sufrió una ${it.name.toLowerCase()}! Queda retirado de las pistas y pasa a ${h.sex==='H'?'yegua de cría':'semental'}.${lossTxt(it)}${it.pay?` 🛡 El seguro paga ${fmt(it.pay)}.`:''}</div>`;
+      else if(it&&it.sev===1)cm+=`<div class="recban" style="background:#f6e3c2;color:#7a4a00">🩹 ${esc(h.name)}: ${it.name.toLowerCase()} (leve). Sana completo en unas semanas; revisa la clínica.</div>`;
+      else if(it)cm+=`<div class="recban" style="background:#f2d3ce;color:#8c261b">🩹 ¡${esc(h.name)} salió cojo de la carrera! Llévalo a la clínica: necesita radiografía y ultrasonido para saber qué tiene.</div>`;
       else if(h.cond<30&&Math.random()<0.35){const L=statLoss(h,[0.02,0.05]);cm+=`<div class="recban" style="background:#f6e3c2;color:#7a4a00">💢 Exceso de carreras: ${esc(h.name)} corre agotado y pierde ${L.n} pts de ${STL[L.k]}. Dale descanso y fisioterapia.</div>`;}
     }
     claimedMsg+=cm;
@@ -2745,7 +2891,7 @@ function finishRace(){
   const ord=['1º','2º','3º','4º','5º','6º','7º','8º','9º','10º'];
   $('#rRes').innerHTML=`<div class="res">${winnerCircle(res.find(e=>!e.caught),r)}<div class="row"><h3>${mines.length>1?(mines.some(o=>o.i===0)?'🏆 ¡Victoria! · ':'')+'Tus caballos: '+mines.map(o=>ord[o.i]).join(' y '):mine===0?'🏆 ¡Victoria!':'Terminaste en el '+ord[mine]}</h3><span class="sp"></span><b style="color:${prize?'#1c5a35':'#8c261b'}">${prize?'+'+fmt(prize):'Sin premio'}</b></div>
     ${claimedMsg}${banners.map(b=>`<div class="recban">⏱ ¡NUEVO RÉCORD DE PISTA ${D} yd! ${b.t.toFixed(2)} s · ${esc(b.h)}${b.you?' ⭐':''}</div>`).join('')}
-    ${res.map((e,i)=>`<div class="pos ${e.you?'you':''}"><b>${i+1}</b><span><span class="pn" style="background:${POST[e.lane].bg};color:${POST[e.lane].fg}">${e.lane+1}</span> ${silk(e.c1,e.c2)} ${esc(e.h.name)}<small>${esc(e.stable)}</small></span><span style="text-align:right"><b>${e.T.toFixed(2)} s · SI ${e.si}</b>${i?`<small>+${(e.T-lead).toFixed(2)}</small>`:'<small>ganador</small>'}</span></div>`).join('')}
+    ${res.map((e,i)=>`<div class="pos ${e.you?'you':''}"><b>${i+1}</b><span><span class="pn" style="background:${POST[e.lane].bg};color:${POST[e.lane].fg}">${e.lane+1}</span> ${silk(e.c1,e.c2)} ${esc(e.h.name)}<small>${esc(e.stable)}</small></span><span style="text-align:right"><b>${e.T.toFixed(2)} s · ${siTag(e.si)}</b>${i?`<small>+${(e.T-lead).toFixed(2)}</small>`:'<small>ganador</small>'}</span></div>`).join('')}
     <button class="btn" id="rReplay" data-act="replay">🔁 Ver repetición en cámara lenta</button><button class="btn gold" data-act="endrace">Continuar</button></div>`;
   render();
 }
@@ -2851,7 +2997,7 @@ function genEvent(rep){
   /* eventos instantáneos: solo noticia */
   if(r<0.60&&G.money>20000){const c=Math.round(clamp(G.money*0.03,2500,25000)/50)*50;G.money-=c;rep.news.unshift(`⛈ Una tormenta dañó los techos de los establos: reparaciones −${fmt(c)}`);return;}
   if(r<0.68){const c=Math.round(rnd(1500,6000)/50)*50;G.money+=c;rep.news.unshift(`🎟 Visita de aficionados al rancho: venta de recuerdos y fotos con los caballos, +${fmt(c)}`);return;}
-  if(r<0.76&&run.length){const h=pick(run),k=pick(['speed','start','stamina']);if(h[k]<99){h[k]++;rep.news.unshift(`✨ ${h.name} tuvo una semana de entrenamiento extraordinaria: +1 ${STL[k]||k}`);}return;}
+  if(r<0.76&&run.length){const h=pick(run),k=pick(['speed','start','stamina']);if(h[k]<99){h[k]++;trnAdd(h,k,1);rep.news.unshift(`✨ ${h.name} tuvo una semana de entrenamiento extraordinaria: +1 ${STL[k]||k}`);}return;}
   if(r<0.82&&run.length){const h=pick(run);h.cond=Math.max(10,h.cond-20);rep.news.unshift(`🤒 ${h.name} amaneció con un cólico leve: −20 de condición esta semana`);return;}
   if(r<0.88&&run.length){const h=run.sort((a,b)=>rating(b)-rating(a))[0],c=Math.round(rnd(1000,4000)/50)*50;G.money+=c;rep.news.unshift(`📰 ${h.name} sale en la portada de El Cuartero. Un admirador manda un regalo a la cuadra: +${fmt(c)}`);return;}
 }
@@ -2958,6 +3104,8 @@ function achSheet(){
 /* se llama al final de cada semana */
 function weekExtras(rep){
   progCheck();
+  if(G.trSus>0){G.trSus--;if(!G.trSus)rep.news.unshift('✅ Tu entrenador cumplió su suspensión y vuelve a trabajar');}
+  try{siRoll(rep);}catch(e){}
   if(G.goals&&G.goals.s!==curSeason()){const gl=G.goals,nd=gl.list.filter(g=>g.done).length;
     rep.news.unshift(`🎯 Metas de la temporada ${gl.s}: cumpliste ${nd} de ${gl.list.length}. ¡Ya tienes metas nuevas!`);newGoals();}
   G.bornS=(G.bornS||0)+rep.births.length;G.stat.born=(G.stat.born||0)+rep.births.length;
@@ -2990,7 +3138,7 @@ function makeFoal0(m){
   const cbv=labBonus('cond',s);
   G.nicks=G.nicks||{};G.nicks[nickKey(m,s)]=f.nick;
   return linkFoal(s,m,mkHorse({name:genName(sex),sex,age:0,speed:f.speed,start:f.start,stamina:f.stamina,dist:f.dist,coat,cb:cbv||undefined,
-    anc:f.anc,br:'me',sireName:s.name,damName:m.name,sireId:s.id,damId:m.id,ped:{s:trim(nodeOf(sireObj),3),d:trim(nodeOf(m),3)}}));
+    anc:f.anc,gA:f.gA,gpa:f.gpa,F:f.F,my:f.my,br:'me',sireName:s.name,damName:m.name,sireId:s.id,damId:m.id,ped:{s:trim(nodeOf(sireObj),3),d:trim(nodeOf(m),3)}}));
 }
 function linkFoal(s,m,f){const st=G.horses.find(x=>x.id===s.id);if(st&&st.book){const e=st.book.find(b=>b.mareId===m.id&&!b.foalId);if(e){e.foal=f.name;e.foalId=f.id;e.sex=f.sex;}}return f;}
 function chronTxt(r,res){
@@ -3024,11 +3172,12 @@ function weekReport(){
     const spec=!!(r.fut||r.cc||r.aaf||r.aafq||r.deb||r.tow);
     let res=ids.filter(id=>RH(id)&&(RH(id).rs||0)<MAXRS&&(spec||(!((RH(id).rest||0)>0)&&RH(id).lw!==G.week))).map(id=>({h:RH(id),T:raceTime(RH(id),r.D)})).sort((a,b)=>a.T-b.T);
     res.forEach((o,i)=>{const x=o.h;if(!x._dk)return;const dk=x._dk;x._dk=null;x.dopeBoost=0;
-      if((i===0||Math.random()<0.3)&&Math.random()<dk.det){o.caught=true;x.sus=6;const st=G.stables[x.sid];st.cool=26;st.earnS=(st.earnS||0)-DOPE_FINE;st.earn=(st.earn||0)-DOPE_FINE;
-        rep.news.push(`🚫 Antidopaje: ${x.name} (${st.name}) dio positivo por ${dk.name.toLowerCase()}. Descalificado, multa de ${fmt(DOPE_FINE)}`);}});
+      if((i===0||Math.random()<0.3)&&Math.random()<dk.det){o.caught=true;x.sus=dk.sus;const st=G.stables[x.sid];st.cool=26;const fn=Math.round(Math.max(dk.fmin,r.purse*dk.fp)/50)*50;st.earnS=(st.earnS||0)-fn;st.earn=(st.earn||0)-fn;
+        rep.news.push(`🚫 Antidopaje: ${x.name} (${st.name}) dio positivo por ${dk.name.toLowerCase()} (clase ${dk.cls}). Descalificado, multa de ${fmt(fn)} y ${dk.sus} semanas de suspensión`);}});
     res=res.filter(o=>!o.caught);
     if(res.length<6){pickField(r.D,r.target,6-res.length,res.map(o=>o.h.id),r).forEach(id=>{const x=RH(id);if(x)res.push({h:x,T:raceTime(x,r.D)});});res.sort((a,b)=>a.T-b.T);}
     if(!res.length)continue;
+    if(r.tier==='gp')siLog(r.D,res[0].T);
     res.forEach((o,i)=>{
       recSI(o.h,o.T,r.D);awardRival(o.h,i,r,o.T,res.length);rivalInjury(o.h,rep,r.D);
       const sn=stName(o.h.sid);
@@ -3075,7 +3224,9 @@ function weekReport(){
   const born=[];
   for(const h of G.horses){
     if(h.sus>0){h.sus--;if(!h.sus)rep.news.push(`✅ ${h.name} cumplió su suspensión`);}
-    if(h.inj){h.inj.wk--;if(h.inj.wk<=0){const t=injOf(h);if(t&&t.sev>=3&&!h.inj.op){retireHorse(h);rep.news.push(`🩹 ${h.name} no se recuperó de ${t.name.toLowerCase()} y se retira de las pistas: pasa a ${h.sex==='H'?'yegua de cría':'semental'}`);}else{h.inj=null;rep.news.push(`✅ ${h.name} se recuperó y vuelve a las pistas`);}}}
+    if(h.inj){h.inj.wk-=h.inj.rh?2:1;if(h.inj.wk<=0){const t=injOf(h);if(t&&t.sev>=3&&!h.inj.op){const pay=insPay(h,t.name);retireHorse(h);rep.news.push(`🩹 ${h.name} no se recuperó de ${t.name.toLowerCase()} y se retira de las pistas: pasa a ${h.sex==='H'?'yegua de cría':'semental'}${pay?`. 🛡 El seguro paga ${fmt(pay)}`:''}`);}
+      else{const L=h.inj.loss,rh=h.inj.rh;h.inj=null;let back='';if(rh&&L&&L.n>1){const g=Math.floor(L.n/2);const b0=h[L.k];h[L.k]=Math.min(99,h[L.k]+g);trnAdd(h,L.k,h[L.k]-b0);back=` (la rehabilitación le devolvió ${g} pts de ${STL[L.k]})`;}rep.news.push(`✅ ${h.name} se recuperó y vuelve a las pistas${back}`);}}}
+    else if(h.sore>0&&h.status==='race'&&Math.random()<0.5)h.sore--;
     h.age++;if(h.age===8)h.age=104;h.medBoost=0;
     h.cond=h.status==='race'?Math.min(100,h.cond+25+Math.round((staffOf('T').sk-50)/10)):100;
     if(h.shoe&&h.shoe.wk>0&&h.status==='race')h.shoe.wk--;
@@ -3304,22 +3455,42 @@ function showReport(rep){
   openSheet(s);
 }
 function formulaSheet(){
-  openSheet(`<h3>Fórmula de la cruza</h3>
-  <p class="sub">Todo se basa en la distancia ideal de cada padre (en yardas, escala logarítmica).</p>
-  <div class="formula">g = |ln(distSemental / distYegua)| / ln 4      (0 = igual, 1 = 110 vs 440)
+  openSheet(`<h3>Fórmula de la cruza (genética real)</h3>
+  <p class="sub">Es el modelo de genética cuantitativa que se usa en la cría de caballos de carrera y ganado: el caballo que ves corriendo es la suma de sus genes <b>más</b> su ambiente (entrenamiento, crianza, suerte). Solo los genes pasan a los hijos.</p>
+  <div class="formula">Fenotipo:  P = μ + A + E
+  μ = ${GEN.MU} (promedio de la población)
 
-Bono   = 5·e^(−((g−0.15)/0.3)²) − 4·máx(0, g−0.55)/0.45
-Sigma  = (5 + 7·g + 0.1·máx(0, prom−70)) · (1 + 0.8·(1−vigor))
+Heredabilidad: h² = σ²A / σ²P
+  Velocidad ${GEN.H2.speed}
+  Arranque ${GEN.H2.start}
+  Resistencia ${GEN.H2.stamina}
 
-Herencia = 40% semental + 40% yegua + 20% línea ancestral
-Regresión = 0.12 + 0.009·máx(0, h−72) + 0.01·máx(0, h−85)
-Stat potro = h + Regresión·(60 − h) + Bono + nick − 12·(1−vigor) + tirada
+Valor genético estimado (VGE)
+ Solo con sus carreras:
+  VGE = μ + h²·(P − μ)
+ Con padres conocidos:
+  VGE = μ + b·(P−μ) + (1−b)·(PP−μ)
+  b = h² / (2 − h²)
+ Semental probado (leyenda):
+  VGE = μ + ${GEN.LEG}·(P − μ)
 
-Tirada genética (todo el potro): 18% descalabro, 6% joya, el resto normal.
-Vigor por edad: 100% hasta 11 años, 88% a 14, 68% a 18, 48% a 22.</div>
-  <p class="sub"><b>Resumen:</b> cruzar padres con distancias parecidas pero no idénticas (g ≈ 0.15) da el mayor bono y poca variación. Cruzar un velocista de 110 con un fondista de 440 da un potro impredecible y con penalización.</p>
-  <p class="sub">En carrera, cada atributo pesa según la distancia: corta = Arranque, larga = Resistencia. Además, el rating se castiga si corres lejos de la distancia ideal.</p>
-  <button class="btn gold" data-act="close">Entendido</button>`);
+Potro
+  A = (A padre + A madre)/2 + MS
+  MS ~ N(0, ½·σ²A·(1 − F̄))
+  E  ~ N(0, σ²P·(1 − h²))
+  P = A + E − ${GEN.ID} por cada 1% de F
+
+Consanguinidad de Wright
+  F = Σ (½)^(n1 + n2 + 1)
+  por cada ancestro común</div>
+  <p class="sub"><b>Qué significa para ti:</b><br>
+  • Un caballo entrenado de más corre mejor de lo que hereda: el entrenamiento <b>no</b> pasa a los hijos.<br>
+  • La <b>regresión a la media</b> es real: hijos de padres excepcionales suelen salir mejores que el promedio, pero peores que sus padres. Generación tras generación, cruzando tus mejores caballos criados en casa, la línea sube.<br>
+  • Por eso un <b>semental probado</b> vale más que uno que solo corrió rápido.<br>
+  • Las <b>cruzas cerradas</b> (ancestros repetidos) suben F, bajan al potro y reducen la variación.<br>
+  • Además siguen aplicando: afinidad de líneas (nick), productividad por edad de los padres, laboratorio genético y líneas compradas.<br>
+  • La distancia ideal se hereda como promedio geométrico de los padres; cruzar distancias opuestas da un potro de distancia impredecible.</p>
+  <button class="btn gold" data-act="close">Cerrar</button>`);
 }
 const TUT=[
  {i:'🏁',t:'Tu meta',b:'Eres dueño de una cuadra en el <b>Hipódromo Sierra Dorada</b>. Compra, cría y corre caballos de cuarto de milla, gana clásicos y logra la <b>Triple Corona</b> (los tres Futurity de la temporada). El tiempo avanza por semanas con el botón <b>Sem ▶</b>; 40 semanas son una temporada.'},
@@ -4141,7 +4312,7 @@ function svCard(h){
   <div class="kv"><span>Padre</span><b>${esc(h.sireName)}</b></div>
   <div class="kv"><span>Madre</span><b>${esc(h.damName)}</b></div>
   <div class="kv"><span>Victorias: Clásicos / Allowance / Maiden</span><b>${h.tw?h.tw.gp||0:0} / ${h.tw?h.tw.clasico||0:0} / ${h.tw?h.tw.cond||0:0}</b></div>
-  <div class="kv"><span>Speed Index (mejor)</span><b>${h.si?h.si+' <small>· última '+(h.siLast||h.si)+'</small>':'sin correr'}</b></div>
+  <div class="kv"><span>Speed Index (mejor)<br><small class="sub">100 = tiempo de clásico · AA 75–89 · AAA 90–99 · AAA+ 100+</small></span><b>${h.si?siTag(h.si)+' <small>· última '+(h.siLast||h.si)+'</small>':'sin correr'}</b></div>
   <div class="kv"><span>Valor de mercado</span><b>${fmt(horseValue(h))}</b></div>${inj}`;
 }
 function rEntre(){
@@ -4307,24 +4478,33 @@ function clickMain(e){
       else{G.labPity[k]=(G.labPity[k]||0)+1;addTx&&addTx('Laboratorio (sin resultados)',{name:LAB.find(x=>x.k===k).n},c,'Laboratorio');toast('❌ La investigación no dio resultados. Tu equipo gana experiencia: +10% de éxito la próxima vez.');}
       labSheet();render();break;}
     case 'physio':{const h=H(id),x=PHYSIO.find(q=>q.id===t.dataset.p);if(!h||!x||h.phWeek===G.week||G.money<x.cost)break;
-      G.money-=x.cost;h.cond=Math.min(100,h.cond+x.cond);h.physioRisk=x.risk;h.phWeek=G.week;
+      G.money-=x.cost;h.cond=Math.min(100,h.cond+x.cond);h.physioRisk=x.risk;h.phWeek=G.week;if(h.sore)h.sore=Math.max(0,h.sore-(x.id==='b'?0:x.id==='m'?1:2));
       if(h.inj&&x.inj)h.inj.wk=Math.max(1,h.inj.wk-x.inj);
       save();render();showHorse(id);toast(`${VET}: ${x.name} para ${h.name}`);break;}
     case 'prog':{const h=H(id),x=PROGS.find(q=>q.id===t.dataset.p);if(!h||!x||h.trWeek===G.week||G.money<x.cost)break;
+      if(G.trSus>0&&x.id!=='rest'){toast('⛔ Tu entrenador está suspendido '+G.trSus+' semanas más');break;}if(x.id==='rest'&&h.sore)h.sore--;else if(x.cond<0&&Math.random()<0.12)soreAdd(h,1);
       if(x.cond<0&&h.cond<30-x.cond)break;if(h.inj&&x.id!=='rest')break;
       G.money-=x.cost;h.cond=clamp(h.cond+x.cond,0,100);h.trWeek=G.week;h.progRisk=x.risk;
       const sk=Math.max(0,staffOf('T').sk-50)/100;let txt=[];if(x.D){h.tuneD=x.D;h.tuneWk=G.week;txt.push('afinado a '+x.D+' yd');}
-      for(const [k,[lo,hi]] of Object.entries(x.gain)){let g=Math.round(rnd(lo,hi)*(1-h[k]/115));if(Math.random()<sk)g++;g=Math.max(0,g);if(h[k]>=99)g=0;h[k]=Math.min(99,h[k]+g);if(g)txt.push(`+${g} ${k==='speed'?'velocidad':k==='start'?'salida':'estamina'}`);}
+      for(const [k,[lo,hi]] of Object.entries(x.gain)){let g=Math.round(rnd(lo,hi)*(1-h[k]/115));if(Math.random()<sk)g++;g=Math.max(0,g);if(h[k]>=99)g=0;{const b0=h[k];h[k]=Math.min(99,h[k]+g);trnAdd(h,k,h[k]-b0);}if(g)txt.push(`+${g} ${k==='speed'?'velocidad':k==='start'?'salida':'estamina'}`);}
       if(h.inj&&x.id==='rest')h.inj.wk=Math.max(1,h.inj.wk-1);
       if(x.D>=350&&!h.inj&&!(typeof NOINJ!=='undefined'&&NOINJ)&&Math.random()<0.03){h.inj={t:'mus',wk:Math.round(rnd(2,4)),tx:false,op:false};txt.push('🩹 se lesionó entrenando');}
       save();render();showHorse(id);toast(`${x.ico} ${x.name}: ${txt.length?txt.join(', '):'sin mejoras'}`);break;}
     case 'dope':{const h=H(id),x=DRUGS.find(q=>q.id===t.dataset.p);if(!h||!x||h.dopeId||G.money<x.cost)break;
       G.money-=x.cost;h.dopeId=x.id;h.dopeBoost=x.boost;save();render();showHorse(id);toast(`${x.name} aplicado. Riesgo de control antidopaje.`);break;}
     case 'injtx':case 'injsurg':case 'injretire':{const h=H(id);const ti=h&&injOf(h);if(!h||!ti)break;
+      if(a!=='injretire'&&h.inj.dx===false)break;
       if(a==='injtx'){if(!ti.tx||h.inj.tx||G.money<ti.tx.cost)break;G.money-=ti.tx.cost;h.inj.tx=true;h.inj.wk=Math.max(1,Math.ceil(h.inj.wk/2));toast(`${VET}: ${ti.tx.n}`);}
-      if(a==='injsurg'){if(!ti.surg||h.inj.op||G.money<ti.surg.cost)break;G.money-=ti.surg.cost;h.inj.op=true;h.inj.wk=ti.surg.wk;toast(`${VET} operó a ${h.name}`);}
+      if(a==='injsurg'){if(!ti.surg||h.inj.op||G.money<ti.surg.cost)break;G.money-=ti.surg.cost;
+        if(Math.random()<ti.surg.ok){h.inj.op=true;h.inj.wk=ti.surg.wk;toast(`✅ ${VET} operó a ${h.name}: la cirugía salió bien`);}
+        else{const pay=insPay(h,ti.name);retireHorse(h);toast(`❌ La cirugía de ${h.name} no tuvo éxito: se retira de las pistas${pay?' · el seguro paga '+fmt(pay):''}`);}}
       if(a==='injretire'){if(h.age<8)break;retireHorse(h);toast(`${h.name} se retira a ${h.sex==='H'?'la cría':'semental'}`);}
       save();render();if(t.dataset.c)clinicSheet();else showHorse(id);break;}
+    case 'injdx':{const h=H(id);if(!h||!h.inj||h.inj.dx!==false||G.money<VET_DX)break;G.money-=VET_DX;h.inj.dx=true;const ti=injOf(h);save();render();if(t.dataset.c)clinicSheet();else showHorse(id);toast(`🩻 Diagnóstico: ${ti.name} (${SEV[ti.sev].toLowerCase()})`);break;}
+    case 'injrh':{const h=H(id),ti=h&&injOf(h);if(!h||!ti||h.inj.rh||h.inj.dx===false||G.money<VET_RH)break;G.money-=VET_RH;h.inj.rh=true;save();render();if(t.dataset.c)clinicSheet();else showHorse(id);toast(`🏊 ${h.name} empieza rehabilitación`);break;}
+    case 'lasix':{const h=H(id);if(!h||!h.bldK||h.lx||G.money<LASIX)break;G.money-=LASIX;h.lx=true;save();render();showHorse(id);toast(`💉 Lasix listo para la próxima carrera de ${h.name}`);break;}
+    case 'gtest':{const h=H(id);if(!h||h.myT||G.money<GTEST)break;G.money-=GTEST;h.myT=1;myoOf(h);save();render();showHorse(id);toast(`🧬 PSSM1 de ${h.name}: ${myoTxt(h.my)}`);break;}
+    case 'insure':{const h=H(id);if(!h||h.inj||insOf(h)||h.status!=='race')break;const pr=insPremium(h);if(G.money<pr)break;G.money-=pr;G.ins=G.ins||{};G.ins[h.id]={s:curSeason(),v:horseValue(h)};addTx('Seguro (prima)',h,pr,'Aseguradora');save();render();showHorse(id);toast(`🛡 ${h.name} asegurado por ${fmt(G.ins[h.id].v)} esta temporada`);break;}
     case 'trophies':trophySheet();break;
     case 'staff':staffSheet();break;
     case 'hire':{const k=t.dataset.k,m=STAFF[k]&&STAFF[k].find(x=>x.id===id),cur=staffOf(k);if(!m||m.id===cur.id||G.money<m.fee)break;if(swk()>2&&cur.fee>0)break;
@@ -4354,8 +4534,8 @@ function clickMain(e){
       SETUP.first=false;SETUP.done=true;closeSheet();render();toast('Cuadra: '+n);try{if(!localStorage.getItem('hdm_tut'))setTimeout(()=>tutSheet(0),350);}catch(e){}break;}
     case 'newgame':setupSheet({fresh:true,name:'Cuadra Los Aztecas'});break;
     case 'week':{misDone('w');const rep=weekReport();render();showReport(rep);break;}
-    case 'train':{const h=H(id),k=t.dataset.k;const c=trainCost(h,k);if(G.money<c||h.cond<30)break;
-      const tired=h.cond<45&&Math.random()<0.25;G.money-=c;h.cond-=15;const gain=Math.max(1,Math.round(1+Math.random()*2*(1-h[k]/105)))+(Math.random()<Math.max(0,staffOf('T').sk-50)/100?1:0);h[k]=Math.min(99,h[k]+gain);
+    case 'train':{const h=H(id),k=t.dataset.k;const c=trainCost(h,k);if(G.money<c||h.cond<30)break;if(G.trSus>0){toast('⛔ Tu entrenador está suspendido '+G.trSus+' semanas más');break;}
+      const tired=h.cond<45&&Math.random()<0.25;G.money-=c;h.cond-=15;const gain=Math.max(1,Math.round(1+Math.random()*2*(1-h[k]/105)))+(Math.random()<Math.max(0,staffOf('T').sk-50)/100?1:0);{const b0=h[k];h[k]=Math.min(99,h[k]+gain);trnAdd(h,k,h[k]-b0);}
       if(tired){const L=statLoss(h,[0.02,0.04]);save();render();showHorse(id);toast(`💢 Exceso de trabajo: −${L.n} ${STL[L.k]}`);break;}
       save();render();showHorse(id);toast(`+${gain} ${STATS.find(s=>s[0]===k)[1]}`);break;}
     case 'rename':{const n=($('#rn').value||'').trim();if(n){H(id).name=n;save();render();showHorse(id);toast('Nombre guardado');}break;}
@@ -4402,6 +4582,7 @@ G.rivalHorses.forEach(h=>{if(!h.damName)h.damName=genName('H',true);});G.rivalHo
   try{const old=G.races.some(r=>!r.ran&&!r.fut&&!r.cc&&!r.aaf&&!r.aafq&&!r.deb&&!r.tow&&((r.tier==='clasico'&&!r.al)||(r.tier==='cond'&&!/^Maiden/.test(r.name))||(r.tier==='gp'&&!r.gp3&&!r.gp2)));
     if(old){const keep=G.races.filter(r=>r.fut||r.cc||r.aaf||r.aafq||r.deb||r.tow);G.races=keep.concat(genRaces());
       if(typeof swk==='function'&&swk()%3===0&&!G.races.some(r=>r.deb)){const yg=G.rivalHorses.filter(h=>h.age>=8&&h.age<=156&&!h.inj&&!h.sus).sort((a,b)=>a.age-b.age).slice(0,9);G.races.unshift({id:'deb'+G.week,D:220,tier:'clasico',deb:true,name:'Futurity de Debutantes · 220 yd',bias:0,purse:150000,fee:3500,target:60,field:yg.map(h=>h.id),ran:false});}}}catch(e){}
+  try{siMigrate();}catch(e){}
   render();}
 else{newGame();render();setupSheet({first:true,name:G.name});}
 </script>
