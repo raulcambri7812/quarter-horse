@@ -12,7 +12,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Juntar caballos (raíz) y Wolf Tactics (/wolf/) sin mezclarlos
+        run: |
+          mkdir -p _site
+          cp -r www/. _site/
+          rm -rf _site/wolf
+          cp -r wolf/www _site/wolf
       - uses: actions/upload-pages-artifact@v3
-        with: { path: www }
+        with: { path: _site }
       - id: d
         uses: actions/deploy-pages@v4

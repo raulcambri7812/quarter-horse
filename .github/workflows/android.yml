@@ -3,6 +3,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore:
+      - 'wolf/**'
+      - '.github/workflows/wolf-android.yml'
+      - '.github/workflows/pages.yml'
+      - '.github/workflows/android.yml'
 permissions:
   contents: write
 jobs:

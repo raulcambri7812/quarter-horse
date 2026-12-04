@@ -1,0 +1,17 @@
+{
+ "appId": "mx.polvoragames.wolftactics",
+ "appName": "Wolf Tactics",
+ "webDir": "www",
+ "server": {
+  "androidScheme": "https"
+ },
+ "android": {
+  "backgroundColor": "#0a0908"
+ },
+ "plugins": {
+  "SplashScreen": {
+   "backgroundColor": "#0a0908",
+   "launchShowDuration": 0
+  }
+ }
+}
