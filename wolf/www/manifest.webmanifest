@@ -1,8 +1,7 @@
 {
  "name": "Wolf Tactics: Idle Squad",
  "short_name": "Wolf Tactics",
- "description": "Pólvora Games · arma tu escuadra 4v4 y sube desde Bronce hasta la Élite.",
- "id": "./",
+ "description": "Arma tu escuadra táctica 4v4, ficha soldados, equípalos y sube de liga. Por Pólvora Games.",
  "start_url": "./index.html",
  "scope": "./",
  "display": "standalone",
@@ -11,8 +10,21 @@
  "theme_color": "#0a0908",
  "lang": "es-MX",
  "icons": [
-  {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
-  {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
-  {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
  ]
 }
