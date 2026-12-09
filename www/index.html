@@ -232,7 +232,7 @@ function siMigrate(){
     h.siLast=h.si;}));
   G.siv=3;
 }
-function recSI(h,T,D){const v=siOf(T,D);h.siLast=v;if(v>(h.si||0))h.si=v;return v;}
+function recSI(h,T,D){const v=siOf(T/wxSlow(),D);h.siLast=v;if(v>(h.si||0))h.si=v;return v;}
 const siShow=h=>h.si||siEst(h);
 /* Laboratorio genético */
 const LAB=[{k:'speed',n:'Velocidad',ico:'⚡',base:360000,d:'Cada nivel suma +1.6 de velocidad a los potros que críes.'},
@@ -588,13 +588,48 @@ function gearHTML(h){
   <button class="btn sm ${h.blk?'gold':'ghost'}" data-act="blink" data-id="${h.id}">${h.blk?'Blinkers puestos · quitar':'Sin blinkers · poner'}</button>`;
   return s;
 }
-function peff(h,D,cond){if(cond==null)cond=h.cond;cond=Math.min(100,cond+(h.cb||0));return basePower(h,D)*(0.72+0.28*apt(D,h.dist))*(0.85+0.15*cond/100)+(h.medBoost||0)+(h.dopeBoost||0)+(h.jkB||0)+((h.tuneD===D&&G.week-(h.tuneWk||0)<=1)?1.6:0)+gearBonus(h);}
+function peff(h,D,cond){if(cond==null)cond=h.cond;cond=Math.min(100,cond+(h.cb||0));return basePower(h,D)*(0.72+0.28*apt(D,h.dist))*(0.85+0.15*cond/100)+(h.medBoost||0)+(h.dopeBoost||0)+(h.jkB||0)+((h.tuneD===D&&G.week-(h.tuneWk||0)<=1)?1.6:0)+gearBonus(h)+wxAdj(h);}
 function rating(h){return basePower(h,clamp(h.dist,110,440));}
 function reactionOf(h){return 0.12+(100-h.start)/100*0.30;}
+/* ===== Clima y pista: lluvia, lodo, viento y gustos de cada caballo ===== */
+const RAIN_N=['Despejado','Llovizna tenue','Lluvia moderada','Tormenta'],RAIN_I=['☀️','🌦','🌧','⛈'],TRK_N=['Rápida','Húmeda','Pesada','Lodosa'];
+const WX0={w:0,rain:0,wet:0,trk:0,wind:0,dir:0};
+function wxNew(prev,wk){
+  const sw=((wk-1)%40)+1,season=0.1+0.28*Math.exp(-Math.pow((sw-24)/9,2));
+  const pr=prev?prev.rain:0;let rain=0;
+  if(pr>0&&Math.random()<0.45)rain=pr+(Math.random()<0.25?(Math.random()<0.5?-1:1):0);
+  else if(Math.random()<season){const q=Math.random();rain=q<0.55?1:q<0.88?2:3;}
+  rain=Math.max(0,Math.min(3,rain));
+  const wet=(prev?prev.wet:0)*0.5+[0,0.9,1.8,3][rain],trk=wet<0.6?0:wet<1.4?1:wet<2.5?2:3;
+  const wind=Math.round(Math.max(0,Math.min(38,8+randn()*7+rain*4))),dir=pick([-1,-1,0,1,1]);
+  return{w:wk,rain,wet,trk,wind,dir};
+}
+function wxNow(){
+  if(typeof NOWX!=='undefined'&&NOWX)return WX0;
+  if(typeof G==='undefined'||!G)return WX0;
+  if(!G.wx)G.wx=wxNew(null,G.week);
+  let g=0;while(G.wx.w<G.week&&g++<6)G.wx=wxNew(G.wx,G.wx.w+1);
+  if(G.wx.w<G.week)G.wx.w=G.week;return G.wx;
+}
+const wxTxt=w=>`${RAIN_I[w.rain]} ${RAIN_N[w.rain]} · Pista ${TRK_N[w.trk].toLowerCase()} · 💨 ${w.wind} km/h ${w.dir<0?'en contra':w.dir>0?'a favor':'cruzado'}`;
+/* cada caballo (y semental/yegua) ama u odia el lodo; se hereda de los padres */
+function mudOf(h){if(h.mud==null){const n=h.name||'x';h.mud=Math.round(((hs(n+'#lodo')%101)/100+(hs(n+'~m')%101)/100-1)*100)/100;}return h.mud;}
+const mudKnown=h=>!!(h.legend||(h.wetRuns||0)>=1);
+const mudTxt=h=>{if(!mudKnown(h))return 'Lodo ❔';const m=mudOf(h);return m>.45?'Lodo 😍':m>.12?'Lodo 🙂':m>-.12?'Lodo 😐':m>-.45?'Lodo 😟':'Lodo 😖';};
+const mudLong=h=>{if(!mudKnown(h))return 'Aún no se sabe si le gusta el lodo: hay que correrlo con lluvia.';const m=mudOf(h);return m>.45?'Le encanta el lodo: vuela en pista pesada.':m>.12?'Se defiende bien en el lodo.':m>-.12?'Indiferente a la pista.':m>-.45?'Prefiere pista seca; el lodo lo frena.':'Odia el lodo: en pista pesada pierde mucho.';};
+/* ajuste de rendimiento por clima (en puntos de rating) */
+function wxAdj(h){
+  const w=wxNow();if(!w.trk&&!w.wind)return 0;
+  let a=mudOf(h)*2.6*w.trk;
+  if(w.trk>=2)a-=Math.max(0,62-(h.start||50))*0.035*(w.trk-1);
+  a+=w.dir*(w.wind/10)*0.9*(((h.stamina||50)-60)/40);
+  return a;
+}
+const wxSlow=()=>1+0.008*wxNow().trk;
 function raceTime(h,D,noise){
   const P=peff(h,D);
   const n=noise===false?0:clamp(randn(),-2,2)*0.014;
-  return BASE_T[D]*(1.055-0.11*P/100)*(1+n)+reactionOf(h);
+  return BASE_T[D]*(1.055-0.11*P/100)*(1+n)*wxSlow()+reactionOf(h);
 }
 /* El Cuartero: prestigio de sementales por hijos ganadores de Clásicos (temporada actual + 50% de la anterior) */
 function logClassic(r,h,stable,you){
@@ -1323,7 +1358,7 @@ const ageText=h=>h.age<8?`Potro · sale a correr a los 2 años en ${8-h.age} sem
 const isFoal=h=>h.age<8;
 const triedD=h=>Object.keys(h.best||{}).length;
 const distHidden=h=>!!(G&&h&&h.age!=null&&!h.known&&triedD(h)<3&&(h.br==='me'||(h.races||0)<6));
-const idealTxt=h=>distHidden(h)?`Ideal: por descubrir (${triedD(h)}/3 distancias probadas)`:`Ideal ${dRound(h.dist)} yd`;
+const idealTxt=h=>(distHidden(h)?`Ideal: por descubrir (${triedD(h)}/3 distancias probadas)`:`Ideal ${dRound(h.dist)} yd`)+' · '+mudTxt(h);
 const INJ=[
  {id:'per',name:'Periostitis (canillas sentidas)',sev:1,w:14,wk:[2,4],tx:{n:'Terapia de frío y descanso activo',cost:600}},
  {id:'mus',name:'Distensión muscular',sev:1,w:30,wk:[2,4],tx:{n:'Terapia con láser',cost:900}},
@@ -1355,7 +1390,8 @@ function rollInjury(h,D){
   /* el cansancio y las molestias son los factores de riesgo más grandes */
   let p=0.022+(D/440)*0.016+(worn?0.012:0)-(staffOf('T').sk-50)/1500;
   p*=(1+Math.max(0,100-h.cond)/100*1.6)*(1+0.6*(h.sore||0));
-  p=clamp(p,0.008,0.25)*(h.physioRisk||1)*(h.progRisk||1);
+  {const w=wxNow();p*=(1+0.22*w.trk)*(w.rain===3?1.15:1)*(1+0.3*(h.sore||0)*Math.min(w.trk,2));} /* pista mala y caballo tocado = más riesgo */
+  p=clamp(p,0.008,0.3)*(h.physioRisk||1)*(h.progRisk||1);
   if(Math.random()>p)return null;
   const t=injPick(h);
   const loss=t.sev>=2?statLoss(h,INJ_FR[t.sev]):null;
@@ -1366,7 +1402,7 @@ function rollInjury(h,D){
 function rivalInjury(h,rep,D){
   if(h.g)return;
   if(typeof NOINJ!=='undefined'&&NOINJ)return;
-  if(h.inj||Math.random()>(0.028+D/440*0.012)*0.5)return;
+  if(h.inj||Math.random()>(0.028+D/440*0.012)*0.5*(1+0.22*wxNow().trk))return;
   const t=injPick(h);
   const st=stName(h.sid);
   const lossR=t.sev>=2&&t.sev<4?statLoss(h,INJ_FR[t.sev]):null;
@@ -1468,7 +1504,7 @@ const JOCKEYS=()=>STAFF.J.filter(m=>m.id!=='J0'?true:true);
 const jkById=id=>STAFF.J.find(m=>m.id===id)||STAFF.J[0];
 function shoeFor(h,r){ /* el herrero recomienda según carrera */
   const big=r.tier==='gp'||r.purse>=150000;
-  if(r.D<=250||big)return SHOES.find(x=>x.id==='gr');
+  if(r.D<=250||big||wxNow().trk>=2)return SHOES.find(x=>x.id==='gr');
   return SHOES.find(x=>x.id==='al');
 }
 /* el entrenador reparte jinetes: el mejor para el caballo con más opciones, cuidando la comisión en bolsas chicas */
@@ -1500,6 +1536,7 @@ function autoEntry(){
   for(const h of hs){
     for(const r of G.races){
       if(!canEnter(r,h)||G.money<r.fee*2+20000)continue;
+      if(mudOf(h)<-0.5&&wxNow().trk>=2)continue; /* el entrenador no mete a un caballo que odia el lodo en pista pesada */
       const p=winProb(h,r),ev=p*r.purse*SHARE[0]*1.5+(0.3-p*0.3)*r.purse*SHARE[1]-r.fee;
       if(ev<=0&&p<0.2)continue;
       const sc=ev*(0.85+0.3*Math.random()*(1-sk/150));
@@ -1549,7 +1586,7 @@ function autoRaceSheet(ae){
   const r=ae.r,hs=[ae.h,ae.h2].filter(Boolean),tr=TIERS.find(t=>t.id===r.tier);
   openSheet(`<div class="row"><h3>🧑‍🏫 ${esc(staffOf('T').name)} inscribió a tu cuadra</h3></div>
     <div class="card" style="background:#fff;margin-top:8px"><div class="row"><div class="h">${esc(r.name)}</div><span class="sp"></span>${gBadge(r,tr)}</div>
-    <div class="sub">${r.D} yd · Bolsa ${fmt(r.purse)} · 1º ${fmt(r.purse*SHARE[0])} · Inscripción ${fmt(r.fee*hs.length)}<br>${ruleTxt(r)?ruleTxt(r)+'<br>':''}${r.field.length+1} corredores</div></div>`+
+    <div class="sub">${wxTxt(wxNow())}<br>${r.D} yd · Bolsa ${fmt(r.purse)} · 1º ${fmt(r.purse*SHARE[0])} · Inscripción ${fmt(r.fee*hs.length)}<br>${ruleTxt(r)?ruleTxt(r)+'<br>':''}${r.field.length+1} corredores</div></div>`+
     hs.map(h=>{const j=jkById(ae.rides[h.id]),sid=ae.shoes[h.id],S=sid&&SHOES.find(x=>x.id===sid);
       return `<div class="card" style="background:#fff;margin-top:8px"><div class="row"><span class="dot" style="background:${COAT_HEX[h.coat]}"></span><div class="h">${esc(h.name)}</div><span class="sp"></span><span class="pill">~${Math.round(winProb(h,r)*100)}% ganar</span></div>
       <div class="sub">Rating en ${r.D} yd: <b>${Math.round(peff(h,r.D))}</b> · Condición ${Math.round(h.cond)}<br>🏇 Jinete: <b>${esc(j.name)}</b> (nivel ${j.sk}, ${j.pct}% del premio)<br>🔧 Herraje: <b>${S?S.name+' · '+fmt(S.cost):'se queda con el actual'}</b>${(()=>{const md=ae.meds&&ae.meds[h.id]&&MEDS.find(z=>z.id===ae.meds[h.id]);return md?'<br>💉 Suero: <b>'+md.name+' · '+fmt(md.cost)+'</b>':'';})()}</div></div>`;}).join('')+
@@ -2017,7 +2054,7 @@ function calClassics(){
 function rCarreras(){
   const rs=G.races.filter(r=>r.D===UI.dist);
   const rec=G.records[UI.dist];
-  let h='';{const cr=G.races.find(x=>x.cc);if(cr)h+=`<div class="note" style="background:#ead9ff">👑 <b>${CC.NAME}</b> esta semana (440 yd, bolsa ${fmt(CC.PURSE)}). Tus elegibles: ${G.horses.filter(x=>gpWins(x)>=2).map(x=>esc(x.name)).join(', ')||'ninguno'}. Para clasificar hay que ganar 2 Clásicos en la temporada${G.horses.some(x=>gpWins(x)===1)?' (tienes '+G.horses.filter(x=>gpWins(x)===1).map(x=>esc(x.name)).join(', ')+' con 1)':''}.</div>`;
+  let h=`<div class="note" style="background:#dfeaf3">${wxTxt(wxNow())}</div>`;{const cr=G.races.find(x=>x.cc);if(cr)h+=`<div class="note" style="background:#ead9ff">👑 <b>${CC.NAME}</b> esta semana (440 yd, bolsa ${fmt(CC.PURSE)}). Tus elegibles: ${G.horses.filter(x=>gpWins(x)>=2).map(x=>esc(x.name)).join(', ')||'ninguno'}. Para clasificar hay que ganar 2 Clásicos en la temporada${G.horses.some(x=>gpWins(x)===1)?' (tienes '+G.horses.filter(x=>gpWins(x)===1).map(x=>esc(x.name)).join(', ')+' con 1)':''}.</div>`;
   FUTS.forEach(F=>{const ar=G.races.find(x=>x.aaf&&x.fk===F.k),aq=G.races.find(x=>x.aafq&&x.fk===F.k);const qm=G.horses.filter(x=>fqOk(x,F.k));
    if(ar)h+=`<div class="note" style="background:#ffe0d0">👑 <b>Final del ${F.NAME}</b> esta semana: ${F.D} yd, bolsa ${fmt(F.PURSE)}. Tus clasificados: ${qm.map(x=>esc(x.name)).join(', ')||'ninguno'}.</div>`;
    else if(aq)h+=`<div class="note" style="background:#ffe0d0">👑 <b>${aq.name.split(' · ')[1]}</b> del ${F.NAME}: gana para clasificar a la final (semana ${F.FINAL}, bolsa ${fmt(F.PURSE)}). Solo caballos de 2 años. Tus clasificados: ${qm.map(x=>esc(x.name)).join(', ')||'ninguno'}.</div>`;});
@@ -2278,6 +2315,7 @@ function showHorse(id){
   const val=horseValue(h);
   let s=`<div class="row"><span class="dot" style="background:${COAT_HEX[h.coat]}"></span><h3>${esc(h.name)}</h3><span class="sub">${h.sex==='H'?'Yegua':'Macho'}</span><span class="sp"></span>${status(h)}</div>
   <div class="sub" style="margin:4px 0 6px">${ageText(h)} · Capa ${h.coat} · ${idealTxt(h)}</div>
+  <div class="sub" style="margin:0 0 6px">🌧 ${mudLong(h)}${h.wetRuns?` (${h.wetRuns} carrera${h.wetRuns>1?'s':''} con lluvia, ${h.wetW||0} victoria${(h.wetW||0)===1?'':'s'})`:''} Se hereda: si sus padres aman el lodo, sus hijos lo heredan.</div>
   ${statBars(h)}${bar('Condición',h.cond,'c')}${formLine(h)}${h.gl&&h.gl.length?`<div class="sub" style="margin-top:4px">🧬 Línea genética: <b>${h.gl.map(esc).join(', ')}</b></div>`:''}
   <div class="title" style="color:var(--muted)">Rating por distancia</div>
   <div class="apt">${DISTS.map((d,i)=>{const hid=distHidden(h)&&!(h.best&&h.best[d]);return `<div><span>${hid?'?':Math.round(vals[i])}</span><b style="height:${hid?8:Math.max(8,(vals[i]/mx)*100*0.62)}%;${hid?'opacity:.25':''}"></b>${d}</div>`;}).join('')}</div>${distHidden(h)?'<div class="sub">Corre en al menos 3 distancias distintas para descubrir dónde rinde mejor.</div>':''}
@@ -2381,7 +2419,7 @@ function showEntry(rid){
   let futNo=0;if(r.fut){const n0=hs.length;hs=hs.filter(h=>h.fut&&h.wins>0);futNo=n0-hs.length;}
   const rec=G.records[r.D];
   let s=`<div class="row"><h3>${r.name}</h3><span class="sp"></span>${gBadge(r,tr)}</div>
-    <div class="sub">Bolsa ${fmt(r.purse)} · Inscripción ${fmt(r.fee)} · 1º ${fmt(r.purse*SHARE[0])}<br>${ruleTxt(r)?ruleTxt(r)+'<br>':''}Récord de pista: ${fmtT(rec.t)}</div>`;
+    <div class="sub">Bolsa ${fmt(r.purse)} · Inscripción ${fmt(r.fee)} · 1º ${fmt(r.purse*SHARE[0])}<br>${ruleTxt(r)?ruleTxt(r)+'<br>':''}Récord de pista: ${fmtT(rec.t)}</div><div class="note" style="background:#dfeaf3;margin-top:6px">${wxTxt(wxNow())}</div>`;
   {const n=r.field.length+1;
    s+=`<div class="sub" style="margin-top:6px">${n} corredores · Pista: ${({'-1':'favorece los carriles internos','0':'neutral','1':'favorece los carriles externos'})[String(r.bias||0)]}</div>
    <div class="title" style="color:var(--muted)">Número de arrancada</div>
@@ -2400,7 +2438,7 @@ function showEntry(rid){
   for(const h of hs){
     const p=winProb(h,r);
     s+=`<div class="card" style="margin-top:10px;background:#fff"><div class="row"><span class="dot" style="background:${COAT_HEX[h.coat]}"></span><div class="h">${esc(h.name)}</div><span class="sp"></span><span class="pill">~${Math.round(p*100)}% ganar</span></div>
-      <div class="sub">Rating en ${r.D} yd: <b>${Math.round(peff(h,r.D))}</b> · Condición ${Math.round(h.cond)} · Temp. ${h.rs||0}/${MAXRS} · ${idealTxt(h)}</div>
+      <div class="sub">Rating en ${r.D} yd: <b>${Math.round(peff(h,r.D))}</b> · Condición ${Math.round(h.cond)} · Temp. ${h.rs||0}/${MAXRS} · ${idealTxt(h)}${wxNow().trk||wxNow().wind?`<br>Clima: <b>${wxAdj(h)>=0?'+':''}${wxAdj(h).toFixed(1)}</b> de rendimiento hoy`:''}</div>
       ${rideSel(h,r)}
       <button class="btn gold" style="margin-top:8px" data-act="run" data-id="${r.id}" data-h="${h.id}" ${G.money<r.fee?'disabled':''}>Correr · ${fmt(r.fee)}</button>${hs.length>1&&pairOK(r)?`<button class="btn ghost" data-act="pair" data-id="${r.id}" data-h="${h.id}" ${G.money<r.fee*2?'disabled':''}>＋ Inscribir un 2º caballo (máx. 2)</button>`:''}</div>`;
   }
@@ -2429,6 +2467,7 @@ function restWeeks(h,r){
 }
 function awardRival(h,place,r,T,N){
   h.form=(h.form||[]).concat(place).slice(-5);
+  {const w=wxNow();if(w.trk>0||w.rain>0){h.wetRuns=(h.wetRuns||0)+1;if(place===0)h.wetW=(h.wetW||0)+1;}}
   h.lw=G.week;if(!h.g){h.rest=restWeeks(h,r)+1;raceWear(h,r.D,place===0?1.1:1);}
   if(r.tier==='claim')h.clm=curSeason();
   const prize=Math.round(r.purse*SHARE[place]);
@@ -2618,7 +2657,7 @@ if(auto)hsR.forEach(x=>{const mm=pre&&pre.meds?(pre.meds[x.id]?MEDS.find(z=>z.id
   closeSheet();
   $('#race').classList.remove('hidden');
   $('#rTitle').textContent=r.name;
-  $('#rSub').textContent=`${gTxt(r,tr)} · Bolsa ${fmt(r.purse)} · ${r.D} yardas · Récord ${fmtT(G.records[r.D].t)}`;
+  $('#rSub').textContent=`${gTxt(r,tr)} · Bolsa ${fmt(r.purse)} · ${r.D} yardas · ${wxTxt(wxNow())}`;
   $('#rRes').innerHTML='';$('#rSkip').style.display='';$('#rClock').textContent='0.00';$('#rCall').innerHTML='';camBtn();
   const cv=$('#cv');const dpr=window.devicePixelRatio||1;
   applyTZ();sizeRace();raceFit();try{if(!G.rnofull&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}catch(e){}
@@ -2632,8 +2671,18 @@ function posOf(e,tau,D){
 function raceLoop(now){
   if(!RACE||RACE.done)return;
   const dt=Math.min(0.05,(now-(RACE.ln||now))/1000);RACE.ln=now;
-  const el=(now-RACE.start)/1000;
+  const big0=$('#rBig');const WU=RACE.pj?15:0; /* paseo de calentamiento: solo en parejeras */
+  if(RACE.skip&&!RACE.wuDone){RACE.start-=WU*1000;RACE.wuDone=true;big0.style.top='';}
+  let el=(now-RACE.start)/1000;
   const big=$('#rBig');const COUNT=2.4;
+  if(!RACE.wuDone&&el<WU){
+    RACE.wu=el;{const mine=RACE.ents.filter(e=>e.you||(RACE.pj&&RACE.pj.me!=null&&RACE.ents.indexOf(e)===RACE.pj.me)),nmOf=e=>esc((e.h&&e.h.name)||e.name||'');const ml=RACE.ents.map(e=>(e.you?'<span style="color:#ffe27a">':'<span>')+nmOf(e)+'</span>').join('<span style="opacity:.6;font-weight:300">  vs  </span>');
+      big.style.top='19%';big.style.bottom='auto';big.innerHTML='<div style="font:300 11px/1.2 system-ui,sans-serif;letter-spacing:.32em;text-transform:uppercase;opacity:.85">Calentamiento</div><div style="font:700 17px/1.35 Georgia,serif;letter-spacing:.04em;margin:3px 0">'+ml+'</div><div style="font:300 12px/1.2 system-ui,sans-serif;letter-spacing:.18em">'+RACE.r.D+' YARDAS · '+Math.ceil(WU-el)+' s</div>';}
+    drawRace(0);$('#rClock').textContent='0.00';
+    requestAnimationFrame(raceLoop);return;
+  }
+  big.style.top='';big.style.bottom='';if(!RACE.wuDone){RACE.wuDone=true;RACE.wu=null;RACE.start+=WU*1000;el=(now-RACE.start)/1000;}else if(RACE.wu!=null){RACE.wu=null;}
+  if(RACE.wu==null&&RACE.wuShift==null){RACE.wuShift=1;}
   const leadT=Math.min(...RACE.ents.map(e=>e.T)),maxT=Math.max(...RACE.ents.map(e=>e.T)),D=RACE.r.D;
   let tau=0;
   if(el<COUNT){big.textContent=el<0.8?'3':el<1.6?'2':'¡Listos!';RACE.tv=0;}
@@ -2664,13 +2713,18 @@ function raceFit(){
   const rc=$('#race'),cv=$('#cv'),wr=$('#rWrap');if(!rc||!cv||!wr||rc.classList.contains('hidden'))return;
   const on=!!(RACE&&!RACE.done&&!G.rnofull);
   rc.classList.remove('rfull','port');rc.style.width='';rc.style.height='';cv.style.width='';cv.style.height='';
-  RV.Z=on?1.3:1;
+  RV.Z=1;RV.F=1;RV.H=470;RV.TOP=215;
   if(!on){RV.W=640;wr.style.cssText='position:relative';wr.style.width=Math.round((G.tz||0.9)*100)+'%';if(RACE)sizeRace();return;}
   const vw=window.innerWidth,vh=window.innerHeight,port=vh>vw;
-  rc.classList.add('rfull');if(port){rc.classList.add('port');rc.style.width=vh+'px';rc.style.height=vw+'px';}else{rc.style.width='';rc.style.height='';}
+  rc.classList.add('rfull');
   wr.style.cssText='position:relative;flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center';
   const Wb=wr.clientWidth,Hb=wr.clientHeight;
-  if(Wb>0&&Hb>0){RV.W=clamp(Math.round(RV.H*Wb/Hb),560,1300);const ch=Math.round(Wb*RV.H/RV.W);cv.style.width=Wb+'px';cv.style.height=Math.min(Hb,ch)+'px';}
+  if(Wb>0&&Hb>0){
+    if(port){ /* celular vertical: sin girar; se llena la pantalla y los caballos se agrandan */
+      RV.W=520;RV.H=clamp(Math.round(520*Hb/Wb),470,1300);RV.TOP=Math.round(RV.H*0.3);RV.F=clamp(RV.H/470,1,2.4);
+      cv.style.width=Wb+'px';cv.style.height=Hb+'px';
+    }else{RV.Z=1.3;RV.W=clamp(Math.round(RV.H*Wb/Hb),560,1300);cv.style.width=Wb+'px';cv.style.height=Math.min(Hb,Math.round(Wb*RV.H/RV.W))+'px';}
+  }
   sizeRace();
   try{drawRace(RACE.lt||0);}catch(e){}
 }
@@ -2704,14 +2758,14 @@ function drawRace(tau){
   const W=RV.W,H=RV.H,TOP=RV.TOP,PX=RV.PX,S0=RV.S0,D=RACE.r.D,n=RACE.ents.length,FIN=S0+D*PX;
   const k=cv.width/W;c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,W,H);
   const Z=RV.Z||1;if(Z>1){c.save();c.setTransform(k*Z,0,0,k*Z,0,-k*Z*(H-H/Z));} /* pantalla completa: se acerca la escena (el encabezado queda fijo) */
-  const few=n<=6,sp=n>1?Math.min(few?(n<=2?46:34):26,(few?(n<=2?60:150):168)/(n-1)):0,ly=few?(i=>338+(i-(n-1)/2)*sp):(i=>250+i*sp),S=n<=2?1.5:n<=4?1.35:few?1.25:1.12;
+  const few=n<=6,sp=n>1?Math.min(few?(n<=2?46:34):26,(few?(n<=2?60:150):168)/(n-1)):0,ly0=few?(i=>338+(i-(n-1)/2)*sp):(i=>250+i*sp),F=RV.F||1,ly=F===1?ly0:(i=>(TOP+H)/2+(ly0(i)-342)*F),S=(n<=2?1.5:n<=4?1.35:few?1.25:1.12)*F;
   const lead=Math.max(...RACE.ents.map(e=>posOf(e,tau,D)));
   const tgt=Math.max(0,Math.min(S0+camFocus(tau,D,lead)*PX-380,FIN+300-W));
   RACE.cam=(RACE.cam==null)?0:RACE.cam+(tgt-RACE.cam)*0.12;const cam=RACE.cam;
   /* fondo */
   if(RPIST.ok){
-    rvTile(c,0,273,1672,467,0,752,TOP,cam*.35);
-    rvTile(c,0,748,1672,193,TOP,1100,H-TOP,cam);
+    rvTile(c,0,273,1672,467,0,Math.round(752*TOP/215),TOP,cam*.35);
+    rvTile(c,0,748,1672,193,TOP,Math.round(1100*(H-TOP)/255),H-TOP,cam);
     const g=c.createLinearGradient(0,TOP,0,H);g.addColorStop(0,'rgba(0,0,0,.22)');g.addColorStop(.25,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(30,15,0,.28)');c.fillStyle=g;c.fillRect(0,TOP,W,H-TOP);
   }else{c.fillStyle='#6aa8e0';c.fillRect(0,0,W,TOP);c.fillStyle='#a8723e';c.fillRect(0,TOP,W,H-TOP);}
   c.strokeStyle='rgba(255,255,255,.07)';c.lineWidth=1;
@@ -2733,6 +2787,12 @@ function drawRace(tau){
     let sx=S0+posOf(e,tau,D)*PX-cam;
     if(tau>e.T){const v=D/e.T,t=tau-e.T;sx+=v*0.45*(1-Math.exp(-t/0.45))*PX;}
     if(sx<-130||sx>W+130)continue;
+    if(RACE.wu!=null){ /* paseo: trotan hacia adelante y regresan a la salida */
+      const u=clamp(RACE.wu/15,0,1),off=190*(0.5-0.5*Math.cos(2*Math.PI*u))+Math.sin(e.phase*3)*5*Math.sin(Math.PI*u),back=u>0.5;
+      sx+=off;{const y=ly(e.lane);
+        if(back){c.save();c.translate(sx,0);c.scale(-1,1);drawHorse(c,0,y,S,e,RACE.wu*0.25,true);c.restore();}
+        else drawHorse(c,sx,y,S,e,RACE.wu*0.25,true);}
+    }else
     drawHorse(c,sx,ly(e.lane),S,e,tau,tau>e.react&&tau<e.T+1.1);
     if(e.you&&RACE.ents.length>1)youMark(c,sx-40*S,ly(e.lane)-50*S,S);
   }
@@ -2747,6 +2807,16 @@ function drawRace(tau){
    for(const e of RACE.ents){const p=POST[e.lane],cx=6,cy=ly(e.lane)-18*S-bs/2;
      c.fillStyle=p.bg;c.strokeStyle='rgba(0,0,0,.6)';c.lineWidth=1.5;c.beginPath();c.rect(cx,cy,bs,bs);c.fill();c.stroke();
      c.fillStyle=p.fg;c.font='bold '+Math.round(bs*0.7)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(e.lane+1,cx+bs/2,cy+bs/2+1);c.textBaseline='alphabetic';}}
+  {const w=wxNow();if(w.trk>0||w.rain>0){
+    if(w.rain>0){const gs=c.createLinearGradient(0,0,0,TOP+10),a=[0,.42,.6,.76][w.rain];gs.addColorStop(0,'rgba(92,100,112,'+Math.min(.85,a+.12)+')');gs.addColorStop(1,'rgba(150,158,168,'+a+')');c.fillStyle=gs;c.fillRect(0,0,W,TOP+10);} /* cielo gris con lluvia */
+    if(w.trk>0){c.fillStyle='rgba(55,34,16,'+(0.07*w.trk)+')';c.fillRect(0,TOP,W,H-TOP);}
+    if(w.rain>=2){c.fillStyle='rgba(20,30,50,'+(0.07*w.rain)+')';c.fillRect(0,0,W,H);}
+    if(w.rain>0){const N=[0,170,340,600][w.rain],T=performance.now()/1000,sl=-(w.dir||0)*0.16-0.1,len=[0,6,8,11][w.rain];
+      if(w.rain===3){c.fillStyle='rgba(170,185,200,.08)';c.fillRect(0,0,W,H);}
+      c.strokeStyle='rgba(225,235,248,'+[0,.2,.26,.32][w.rain]+')';c.lineWidth=0.55;c.lineCap='round';c.beginPath();
+      for(let i=0;i<N;i++){const x0=((i*137.5)%(W+120))-40,sp=600+i%9*55,y0=((i*61.7)+T*sp)%(H+40)-20,l=len*(0.7+(i%5)*0.15);c.moveTo(x0,y0);c.lineTo(x0+sl*l,y0+l);}
+      c.stroke();c.lineCap='butt';}
+  }}
   if(Z>1)c.restore();
   /* encabezado: nombre de la carrera y distancia + barra de avance */
   {const r=RACE.r,g=(typeof gradeOf==='function')?gradeOf(r):0;let nm=String(r.name||'Carrera');if(!/yd/i.test(nm))nm+=' · '+D+' yd';
@@ -3188,7 +3258,7 @@ function finishRace(){
   res.forEach((e,i)=>{
     if(e.you){
       const h=e.h,caught=!!e.caught,prize=caught?0:Math.round(r.purse*SHARE[i]);e.prize=prize;
-      h.form=(h.form||[]).concat(i).slice(-5);h.races++;h.rs=(h.rs||0)+1;h.earn+=prize;h.earnS=(h.earnS||0)+prize;G.earnS=(G.earnS||0)+prize;G.raceS=(G.raceS||0)+1;if(i===0&&!caught)G.winS=(G.winS||0)+1;if(r.tier==='claim')h.clm=curSeason();recKid(h,G.name,prize,i===0);stfRec(G.name,i<=2?i:9,prize,r.tier,e.jk&&e.jk.id!=='J0'?e.jk.id:null);{const o=(G.stf[e.jk&&e.jk.id]||{});o.ridden=1;}
+      h.form=(h.form||[]).concat(i).slice(-5);h.races++;h.rs=(h.rs||0)+1;{const w=wxNow();if(w.trk>0||w.rain>0){h.wetRuns=(h.wetRuns||0)+1;if(i===0&&!caught)h.wetW=(h.wetW||0)+1;}}h.earn+=prize;h.earnS=(h.earnS||0)+prize;G.earnS=(G.earnS||0)+prize;G.raceS=(G.raceS||0)+1;if(i===0&&!caught)G.winS=(G.winS||0)+1;if(r.tier==='claim')h.clm=curSeason();recKid(h,G.name,prize,i===0);stfRec(G.name,i<=2?i:9,prize,r.tier,e.jk&&e.jk.id!=='J0'?e.jk.id:null);{const o=(G.stf[e.jk&&e.jk.id]||{});o.ridden=1;}
       if(i===0&&!caught){h.wins++;h.tw=h.tw||{cond:0,clasico:0,gp:0};h.tw[r.tier]=(h.tw[r.tier]||0)+1;if(r.tier==='gp'){logClassic(r,h,G.name,true);gpMark(h);G.trophies=G.trophies||[];G.trophies.unshift({w:G.week,s:curSeason(),race:r.name.split(' · ')[0],D:r.D,horse:h.name,sire:h.sireName||'—',purse:prize});}}
       if(!h.best)h.best={};
       if(!h.best[D]||e.T<h.best[D]){h.best[D]=e.T;if(h.best[D]===e.T&&h.races>1)e.pb=true;}
@@ -3615,7 +3685,8 @@ function makeFoal0(m){
   const sireObj=findSire(s.id)||s;
   const cbv=labBonus('cond',s);
   G.nicks=G.nicks||{};G.nicks[nickKey(m,s)]=f.nick;
-  return linkFoal(s,m,mkHorse({name:genName(sex),sex,age:0,speed:f.speed,start:f.start,stamina:f.stamina,dist:f.dist,coat,cb:cbv||undefined,
+  const mud=Math.max(-1,Math.min(1,Math.round(((mudOf(m)+mudOf(sireObj))/2+rnd(-0.3,0.3))*100)/100));
+  return linkFoal(s,m,mkHorse({mud,name:genName(sex),sex,age:0,speed:f.speed,start:f.start,stamina:f.stamina,dist:f.dist,coat,cb:cbv||undefined,
     anc:f.anc,gA:f.gA,gpa:f.gpa,F:f.F,my:f.my,br:'me',sireName:s.name,damName:m.name,sireId:s.id,damId:m.id,ped:{s:trim(nodeOf(sireObj),3),d:trim(nodeOf(m),3)}}));
 }
 function linkFoal(s,m,f){const st=G.horses.find(x=>x.id===s.id);if(st&&st.book){const e=st.book.find(b=>b.mareId===m.id&&!b.foalId);if(e){e.foal=f.name;e.foalId=f.id;e.sex=f.sex;}}return f;}
@@ -3726,6 +3797,7 @@ function weekReport(){
     if((x.bk||0)>=RS_CAP&&!x.sold){x.sold=true;rep.news.push(`🐎 ${x.name} (${stName(x.sid)}) agotó su cupo de servicios de la temporada`);}
   });
   G.week++;
+  try{const w=wxNow();if(w.rain>=2)rep.news.unshift(`${RAIN_I[w.rain]} ${RAIN_N[w.rain]} en el hipódromo: pista ${TRK_N[w.trk].toLowerCase()}, viento ${w.wind} km/h.`);else if(w.trk>=2)rep.news.unshift(`🟤 La pista sigue ${TRK_N[w.trk].toLowerCase()} por la lluvia reciente.`);}catch(e){}
   try{hofCheck(rep);}catch(e){}
   if((G.week-1)%SEASON_WEEKS===0){
     const closed=(G.week-1)/SEASON_WEEKS;
