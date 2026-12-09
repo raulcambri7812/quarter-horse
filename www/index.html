@@ -95,6 +95,13 @@ input[type=text]{color:#21190f;-webkit-text-fill-color:#21190f;caret-color:#2119
 .swb.on{outline:3px solid var(--gold);outline-offset:2px}
 .race{position:fixed;inset:0;z-index:40;background:var(--racebg);display:flex;flex-direction:column;padding:calc(10px + var(--sat)) 10px calc(10px + var(--sab));overflow-y:auto}
 .race>*{max-width:560px;width:100%;margin-left:auto;margin-right:auto}
+#race>.row{flex-wrap:wrap;gap:4px 0}
+.race.rfull{padding:4px 10px;overflow:hidden}
+.race.rfull>*{max-width:none;margin-left:0;margin-right:0}
+.race.rfull #rSub,.race.rfull #rCall,.race.rfull #rLive,.race.rfull #rZm,.race.rfull #rZp{display:none}
+.race.rfull h2{font-size:15px}
+.race.rfull canvas{border-radius:6px}
+.race.rfull.port{inset:auto;top:0;left:0;transform-origin:0 0;transform:translate(100vw,0) rotate(90deg)}
 .pn{display:inline-block;min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:4px;font:700 11px sans-serif;border:1px solid rgba(0,0,0,.35);flex:none}
 .race canvas{width:100%;display:block;border-radius:10px;background:#3d7a4a}
 .race h2{color:var(--gold2);font-size:20px}
@@ -179,7 +186,7 @@ html[data-theme=atardecer] .badge{background:#ecdcc0}html[data-theme=atardecer] 
 <div id="sheet" class="sheet hidden"><div class="sheet-bg" data-act="close"></div><div class="sheet-body" id="sheetBody"></div></div>
 
 <div id="race" class="race hidden">
-  <div class="row"><h2 id="rTitle">Carrera</h2><span class="sp"></span><button class="btn sm ghost" id="rZm" data-act="rzoom" data-v="-1" title="Alejar">➖</button><button class="btn sm ghost" id="rZp" data-act="rzoom" data-v="1" title="Acercar" style="margin-left:4px">➕</button><button class="btn sm ghost" id="rMute" data-act="mute" style="margin-left:6px">🔊</button><button class="btn sm ghost" id="rCam" data-act="rcam" style="margin-left:4px" title="Cámara: líder o tu caballo">🎥1º</button><button class="btn sm ghost" id="rSkip" data-act="skip" style="margin-left:6px">Saltar ⏭</button></div>
+  <div class="row"><h2 id="rTitle">Carrera</h2><span class="sp"></span><button class="btn sm ghost" id="rFs" data-act="rfull" title="Pantalla completa">⛶</button><button class="btn sm ghost" id="rZm" data-act="rzoom" data-v="-1" title="Alejar">➖</button><button class="btn sm ghost" id="rZp" data-act="rzoom" data-v="1" title="Acercar" style="margin-left:4px">➕</button><button class="btn sm ghost" id="rMute" data-act="mute" style="margin-left:6px">🔊</button><button class="btn sm ghost" id="rCam" data-act="rcam" style="margin-left:4px" title="Cámara: líder o tu caballo">🎥1º</button><button class="btn sm ghost" id="rSkip" data-act="skip" style="margin-left:6px">Saltar ⏭</button></div>
   <div class="sub" id="rSub" style="color:#9cc2a8;margin-bottom:6px"></div>
   <div id="rWrap" style="position:relative"><canvas id="cv"></canvas><div class="clock" id="rClock">0.00</div><div class="big" id="rBig"></div></div>
   <div class="rcall" id="rCall"></div>
@@ -1502,7 +1509,52 @@ function autoEntry(){
   if(!best)return null;
   const {r,h}=best;h.raceWk=G.week;let h2=null;
   if(pairOK(r)){const o=hs.filter(x=>x.id!==h.id&&entryOK(r,x)&&canEnter(r,x)&&winProb(x,r)>=0.12).sort((a,b)=>winProb(b,r)-winProb(a,r))[0];if(o&&G.money>=r.fee*2+20000){h2=o;o.raceWk=G.week;}}
-  return{r,h,h2};
+  const hsR=[h,h2].filter(Boolean),rides=trainerRides(r,hsR),shoes={};
+  hsR.forEach(x=>{const S=trainerShoe(x,r);shoes[x.id]=S?S.id:null;});
+  const meds={};hsR.forEach(x=>{const m=trainerMed(x,r);meds[x.id]=m?m.id:null;});
+  UI.ar={rid:r.id,rides,shoes,meds};
+  return{r,h,h2,rides,shoes,meds};
+}
+/* cada entrenador tiene su propia ética: 50% limpios, 30% se tientan (alcalinizante) y 20% apostadores (estimulante/anabólico). Deciden solos y bajo su propio riesgo */
+const trEthic=m=>{const r=hs((m.id||'')+(m.name||''))%100;return r<50?0:r<80?1:2;};
+function trainerDope(h,r){
+  const m=staffOf('T'),e=trEthic(m);if(!e||G.trSus>0||h.dopeId)return null;
+  const p=winProb(h,r),big=r.tier==='gp'||r.purse>=100000,pressure=(p<0.4?1:0.4)*(big?1.6:0.8)*(G.dopeN?0.6:1);
+  if(Math.random()>(e===1?0.12:0.32)*pressure)return null;
+  return e===1?DRUGS.find(x=>x.id==='bic'):(big&&Math.random()<0.5?DRUGS.find(x=>x.id==='ana'):DRUGS.find(x=>x.id==='est'));
+}
+/* el entrenador manda también en sueros, fisioterapia y clínica (modo automático) */
+const TN=[];
+function trainerCare(h){
+  const t=staffOf('T'),res=Math.max(15000,40000-t.sk*300);
+  if(G.money<res||h.status!=='race'||h.listed)return;
+  if(h.inj){const ti=injOf(h);if(!ti)return;
+    if(h.inj.dx===false&&G.money>=VET_DX+res){G.money-=VET_DX;h.inj.dx=true;TN.push(`🩻 ${t.name} mandó diagnosticar a ${h.name}: ${injOf(h).name.toLowerCase()}`);}
+    const ti2=injOf(h);
+    if(h.inj.dx!==false&&ti2.tx&&!h.inj.tx&&G.money>=ti2.tx.cost+res){G.money-=ti2.tx.cost;h.inj.tx=true;h.inj.wk=Math.max(1,Math.ceil(h.inj.wk/2));TN.push(`💊 ${t.name} aplicó a ${h.name}: ${ti2.tx.n}`);}
+    return;}
+  if(h.phWeek===G.week)return;
+  const need=(100-h.cond)/100+(h.sore||0)*0.25;
+  let x=null;if(need>=0.55||h.sore>=2)x=PHYSIO[2];else if(need>=0.3||h.sore>=1)x=PHYSIO[1];else if(h.cond<85)x=PHYSIO[0];
+  if(x&&G.money>=x.cost+res){G.money-=x.cost;h.cond=Math.min(100,h.cond+x.cond);h.physioRisk=x.risk;h.phWeek=G.week;if(h.sore)h.sore=Math.max(0,h.sore-(x.id==='b'?0:x.id==='m'?1:2));
+    TN.push(`🩺 ${t.name} mandó fisioterapia ${x.name.replace('Fisioterapia ','').toLowerCase()} a ${h.name}`);}
+}
+function trainerMed(h,r){
+  if(h.medWeek===G.week)return null;const t=staffOf('T');
+  const big=r.tier==='gp'?2:r.purse>=60000?1:0,need=(100-h.cond)/100;
+  let m=null;if(big===2&&h.cond<95)m=MEDS[2];else if(big===1&&h.cond<90)m=MEDS[1];else if(h.cond<80)m=MEDS[0];
+  if(m&&G.money>=m.cost+r.fee*2+15000)return m;return null;
+}
+function autoRaceSheet(ae){
+  const r=ae.r,hs=[ae.h,ae.h2].filter(Boolean),tr=TIERS.find(t=>t.id===r.tier);
+  openSheet(`<div class="row"><h3>🧑‍🏫 ${esc(staffOf('T').name)} inscribió a tu cuadra</h3></div>
+    <div class="card" style="background:#fff;margin-top:8px"><div class="row"><div class="h">${esc(r.name)}</div><span class="sp"></span>${gBadge(r,tr)}</div>
+    <div class="sub">${r.D} yd · Bolsa ${fmt(r.purse)} · 1º ${fmt(r.purse*SHARE[0])} · Inscripción ${fmt(r.fee*hs.length)}<br>${ruleTxt(r)?ruleTxt(r)+'<br>':''}${r.field.length+1} corredores</div></div>`+
+    hs.map(h=>{const j=jkById(ae.rides[h.id]),sid=ae.shoes[h.id],S=sid&&SHOES.find(x=>x.id===sid);
+      return `<div class="card" style="background:#fff;margin-top:8px"><div class="row"><span class="dot" style="background:${COAT_HEX[h.coat]}"></span><div class="h">${esc(h.name)}</div><span class="sp"></span><span class="pill">~${Math.round(winProb(h,r)*100)}% ganar</span></div>
+      <div class="sub">Rating en ${r.D} yd: <b>${Math.round(peff(h,r.D))}</b> · Condición ${Math.round(h.cond)}<br>🏇 Jinete: <b>${esc(j.name)}</b> (nivel ${j.sk}, ${j.pct}% del premio)<br>🔧 Herraje: <b>${S?S.name+' · '+fmt(S.cost):'se queda con el actual'}</b>${(()=>{const md=ae.meds&&ae.meds[h.id]&&MEDS.find(z=>z.id===ae.meds[h.id]);return md?'<br>💉 Suero: <b>'+md.name+' · '+fmt(md.cost)+'</b>':'';})()}</div></div>`;}).join('')+
+    `<button class="btn gold" style="margin-top:10px" data-act="autorun" data-id="${r.id}" data-h="${ae.h.id}" ${ae.h2?`data-h2="${ae.h2.id}"`:''} ${G.money<r.fee*hs.length?'disabled':''}>🏁 Lanzar la carrera</button>
+    <button class="btn ghost" data-act="close">Hoy no corren</button>`);
 }
 function trainerShoe(h,r){
   const sk=staffOf('T').sk,want=shoeFor(h,r),sh=h.shoe;
@@ -1610,18 +1662,38 @@ const PH={imgs:{},cache:{},busy:false};
 PH.masks={};try{const mb=new Image();mb.onload=()=>{PH.masks.semental_b=mb;fillPhotos();};mb.src='img/mask_semental_b.png';}catch(e){}
 ['semental','venta','yegua','potro'].forEach(k=>{try{const i=new Image(),m=new Image();let n=0;const go=()=>{if(++n===2){PH.masks[k]=m;PH.imgs[k]=i;fillPhotos();}};i.onload=go;m.onload=go;i.src='img/foto_'+k+'.webp';m.src='img/mask_'+k+'.png';}catch(e){}});
 const phSm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x);};
-const PHN={'semental|tordillo':[1000,667],'semental|alazán':[1000,838],'semental|bayo':[1000,674],'semental|negro':[1000,800],'yegua|palomino':[1000,667],'yegua|bayo':[1000,674],'yegua|tordillo':[1000,665],'cuadra|bayo':[1000,674],'cuadra|tordillo':[1000,665],'potro|tordillo':[1000,667],'potro|bayo':[1000,1034]};
+const PHN={'semental|tordillo':[1000,667],'semental|alazán':[1000,838],'semental|bayo':[1000,838],'semental|negro':[1000,800],'yegua|palomino':[1000,667],'yegua|bayo':[1000,674],'yegua|tordillo':[1000,665],'potro|tordillo':[1000,667],'potro|bayo':[1000,1034]};
 const phFile=c=>String(c).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function phImg(kind,coat,c1,c2,cls){const nat=PHN[kind+'|'+(coat||'bayo')];
-  if(nat)return `<img class="hph" data-nat="1" style="aspect-ratio:${nat[0]}/${nat[1]}" src="img/foto_${kind}_${phFile(coat)}.webp" alt="">`;
+  if(nat)return `<img class="hph" data-nat="1" style="aspect-ratio:${nat[0]}/${nat[1]}" src="img/foto_${kind}_${kind==='semental'&&coat==='bayo'?'alazan':phFile(coat)}.webp" alt="">`;
   return `<img class="${cls||'hph'}" data-ph="${kind}" data-coat="${esc(coat||'bayo')}"${c1?` data-c1="${esc(c1)}" data-c2="${esc(c2||'#ffffff')}"`:''} src="img/foto_${kind}.webp" alt="">`;}
 
 const phNoise=(x,y)=>{const h=(a,b)=>{let t=Math.imul(a|0,374761393)+Math.imul(b|0,668265263);t=Math.imul(t^(t>>>13),1274126177);return((t^(t>>>16))>>>0)/4294967295;},xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);return(h(xi,yi)*(1-u)+h(xi+1,yi)*u)*(1-v)+(h(xi,yi+1)*(1-u)+h(xi+1,yi+1)*u)*v;};
 function phRecolorDark(kind,coat,c1){
   const im=PH.imgs[kind];if(!im)return null;
   const W=im.naturalWidth,Hh=im.naturalHeight,cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const x=cv.getContext('2d');if(!x)return null;
-  x.drawImage(im,0,0);const sc=W/1402,venta=kind==='venta';
-  if(coat!=='negro'||kind==='yegua'||kind==='potro'||kind==='semental'){
+  x.drawImage(im,0,0);const venta=kind==='venta',sc=venta?W/1536:W/1402;
+  if(venta&&coat!=='tordillo'){
+    /* recoloreo fino del caballo de venta: conserva luces, sombras y moteado del pelaje original */
+    const id=x.getImageData(0,0,W,Hh),d=id.data;
+    const mc=document.createElement('canvas');mc.width=W;mc.height=Hh;const mx2=mc.getContext('2d');mx2.drawImage(PH.masks.venta,0,0,W,Hh);const md=mx2.getImageData(0,0,W,Hh).data;
+    const VP={alazán:[24,.72,.37,.55,'#5a2a0c'],bayo:[20,.62,.27,.58,null],palomino:[37,.6,.6,.38,'#f1e3c0'],zaino:[15,.45,.12,.42,null],negro:[22,.07,.055,.32,null]}[coat]||[20,.6,.3,.6,null];
+    const hairC=VP[4]?rgb2hsl(...hex2rgb(VP[4])):null,keepPts=coat==='bayo'||coat==='zaino'||coat==='negro',LM=.46;
+    for(let i=0;i<d.length;i+=4){
+      const R=md[i]/255,Gh=md[i+1]/255,Pt=md[i+2]/255;if(R<.02&&Gh<.02)continue;
+      const r=d[i],g=d[i+1],b=d[i+2],l=(Math.max(r,g,b)+Math.min(r,g,b))/510;
+      if(Gh>.02){ /* crin y cola */
+        if(!hairC)continue;
+        const hl=hairC[2]*(.55+.5*Math.min(1.6,l/.12)),o=hsl2rgb(hairC[0],hairC[1],Math.min(.95,hl)),w=Math.min(1,Gh*1.2);
+        d[i]=Math.round(r*(1-w)+o[0]*w);d[i+1]=Math.round(g*(1-w)+o[1]*w);d[i+2]=Math.round(b*(1-w)+o[2]*w);continue;}
+      let w=R*phSm(.02,.06,l);if(keepPts)w*=1-Pt;if(w<.02)continue;
+      let nl=VP[2]+(l-LM)*VP[3];nl=Math.max(Math.min(.2,VP[2]*.7),Math.min(VP[2]+.2,nl));
+      const ns=VP[1]*(1-phSm(.78,.96,nl)),o=hsl2rgb(VP[0],ns,nl);
+      d[i]=Math.round(r*(1-w)+o[0]*w);d[i+1]=Math.round(g*(1-w)+o[1]*w);d[i+2]=Math.round(b*(1-w)+o[2]*w);
+    }
+    x.putImageData(id,0,0);
+  }
+  else if(!venta&&(coat!=='negro'||kind==='yegua'||kind==='potro'||kind==='semental')){
     const id=x.getImageData(0,0,W,Hh),d=id.data;
     const PAL={alazán:[25,.68,.37,'#5a2a0c'],bayo:[21,.55,.27,null],palomino:[31,.62,.52,'#f1e3c0'],tordillo:[225,.05,.62,null],zaino:[16,.42,.14,null],negro:[20,.08,.1,null]}[coat]||[20,.5,.3,null];
     const hairC=PAL[3]?rgb2hsl(...hex2rgb(PAL[3])):(kind==='semental'?[0,0,.06]:null),brown=kind==='yegua'||kind==='potro'||kind==='semental',REF=kind==='semental'?.5:brown?.36:.075,lightHair=kind==='semental';
@@ -1655,14 +1727,16 @@ function phRecolorDark(kind,coat,c1){
     const cover=(X0,Y0,X1,Y1,Xl,Xr)=>{X0*=sc;X1*=sc;Y0*=sc;Y1*=sc;Xl*=sc;Xr*=sc;
       for(let yy=Math.floor(Y0);yy<Y1;yy++){const a=x.getImageData(Xl,yy,1,1).data,bb=x.getImageData(Xr,yy,1,1).data;
         const gr=x.createLinearGradient(X0,0,X1,0);gr.addColorStop(0,`rgb(${a[0]},${a[1]},${a[2]})`);gr.addColorStop(1,`rgb(${bb[0]},${bb[1]},${bb[2]})`);x.fillStyle=gr;x.fillRect(X0,yy,X1-X0,1);}};
-    const txt=(s,X,Y,mw,px,fs)=>{let f=px*sc;x.font=`${fs||'600'} ${f}px Georgia,"Times New Roman",serif`;while(x.measureText(s).width>mw*sc&&f>8){f-=1;x.font=`${fs||'600'} ${f}px Georgia,"Times New Roman",serif`;}
-      x.fillStyle='#fff';x.shadowColor='rgba(0,0,0,.7)';x.shadowBlur=3*sc;x.fillText(s,X*sc,Y*sc);x.shadowBlur=0;};
+    const txt=(s,X,Y,mw,px,fs)=>{let f=px*sc;x.font=`${fs||'500'} ${f}px Georgia,"Times New Roman",serif`;while(x.measureText(s).width>mw*sc&&f>8){f-=1;x.font=`${fs||'500'} ${f}px Georgia,"Times New Roman",serif`;}
+      x.fillStyle='#fff';x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=2*sc;x.fillText(s,X*sc,Y*sc);x.shadowBlur=0;};
     x.textBaseline='alphabetic';x.textAlign='left';
-    for(const[Y0,t,Y1]of[[650,'Cuarto de Milla',684],[724,sx,758],[791,ag,826],[862,coat[0].toUpperCase()+coat.slice(1),898]]){cover(150,Y0,312,Y1,143,314);txt(t,153,Y1-8,158,31);}
-    cover(872,172,1352,232,860,1362);
-    x.font=`italic 600 ${46*sc}px Georgia,"Times New Roman",serif`;x.textAlign='center';
-    const gg=x.createLinearGradient(0,175*sc,0,232*sc);gg.addColorStop(0,'#f7e29a');gg.addColorStop(1,'#c58f2b');x.fillStyle=gg;x.shadowColor='rgba(0,0,0,.65)';x.shadowBlur=4*sc;
-    x.fillText((lab||'Caballo')+' de Gran Calidad',1110*sc,218*sc);x.shadowBlur=0;
+    cover(118,660,318,700,108,322);txt(sx,121,692,190,29);
+    cover(118,738,318,778,108,322);txt(ag,121,770,190,29);
+    cover(118,788,318,858,108,322);txt('Color:',121,818,190,27);txt(coat[0].toUpperCase()+coat.slice(1),121,849,190,29);
+    cover(922,166,1462,224,912,1472);
+    x.font=`italic 500 ${44*sc}px Georgia,"Times New Roman",serif`;x.textAlign='center';
+    const gg=x.createLinearGradient(0,166*sc,0,224*sc);gg.addColorStop(0,'#f7e29a');gg.addColorStop(1,'#c58f2b');x.fillStyle=gg;x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=3*sc;
+    x.fillText((lab||'Caballo')+' de Gran Calidad',1192*sc,210*sc);x.shadowBlur=0;
   }
   return cv.toDataURL('image/jpeg',.88);
 }
@@ -2415,6 +2489,54 @@ function crowdStop(){
   try{CROWD.g.gain.setTargetAtTime(0,AC.currentTime,0.25);const s=CROWD.src;setTimeout(()=>{try{s.stop();}catch(e){}},1200);}catch(e){}
   CROWD=null;
 }
+
+/* ===== Música de fondo: guitarra tenue y pad suave, generativa (sin archivos) ===== */
+const MCH=[{r:38,arp:[50,54,57,61,62,66]},{r:35,arp:[47,50,54,57,59,62]},{r:43,arp:[47,50,54,59,62,66]},{r:45,arp:[49,52,57,59,61,64]}];
+const mf=m=>440*Math.pow(2,(m-69)/12);
+function musicNote(ctx,dst,t,m,vel){
+  const f=mf(m),g=ctx.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vel,t+0.012);g.gain.exponentialRampToValueAtTime(0.0001,t+2.4);
+  const o=ctx.createOscillator();o.type='triangle';o.frequency.value=f;
+  const o2=ctx.createOscillator();o2.type='sine';o2.frequency.value=f*2.003;const g2=ctx.createGain();g2.gain.value=0.18;
+  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(f*7,t);lp.frequency.exponentialRampToValueAtTime(f*1.8,t+1.2);
+  o.connect(lp);o2.connect(g2);g2.connect(lp);lp.connect(g);g.connect(dst);o.start(t);o2.start(t);o.stop(t+2.5);o2.stop(t+2.5);
+}
+function musicPad(ctx,dst,t,dur,midis,vol){
+  midis.forEach((m,i)=>{const o=ctx.createOscillator();o.type='sine';o.frequency.value=mf(m)*(i%2?1.002:0.998);
+    const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+dur*0.45);g.gain.linearRampToValueAtTime(0.0001,t+dur+1.5);
+    o.connect(g);g.connect(dst);o.start(t);o.stop(t+dur+1.6);});
+}
+function musicSchedule(ctx,dst,st,until){
+  const BEAT=0.95;
+  while(st.t<until){
+    const ci=Math.floor(st.n/8)%MCH.length,ch=MCH[ci],b=st.n%8;
+    if(b===0){musicNote(ctx,dst,st.t,ch.r+12,0.20);musicPad(ctx,dst,st.t,8*BEAT,[ch.r+12,ch.r+19,ch.r+24],0.035);}
+    if(b===4)musicNote(ctx,dst,st.t,ch.r+19,0.07);
+    if(Math.random()<0.78){const a=ch.arp;st.i=Math.max(0,Math.min(a.length-1,(st.i==null?2:st.i)+Math.floor(Math.random()*3)-1+(Math.random()<.15?2:0)));
+      musicNote(ctx,dst,st.t+(Math.random()<.3?BEAT/2:0),a[st.i]+(b===7&&Math.random()<.3?12:0),0.05+Math.random()*0.04);}
+    st.t+=BEAT;st.n++;
+  }
+}
+let MUS=null;
+function musicStart(){
+  try{
+    if(!G||G.mute||G.nomus||MUS||(typeof RACE!=='undefined'&&RACE&&!RACE.done))return;
+    audioInit();if(!AC||!AC.createDelay)return;
+    const g=AC.createGain();g.gain.value=0.0001;g.gain.setTargetAtTime(1,AC.currentTime,2.2);
+    const dl=AC.createDelay(1);dl.delayTime.value=0.43;const fb=AC.createGain();fb.gain.value=0.4;const dlp=AC.createBiquadFilter();dlp.type='lowpass';dlp.frequency.value=1700;
+    dl.connect(dlp);dlp.connect(fb);fb.connect(dl);const wet=AC.createGain();wet.gain.value=0.55;dl.connect(wet);
+    const bus=AC.createGain();bus.gain.value=1;bus.connect(g);bus.connect(dl);wet.connect(g);
+    const out=AC.createGain();out.gain.value=0.5;g.connect(out);out.connect(AC.destination);
+    MUS={g,out,bus,st:{t:AC.currentTime+0.4,n:0,i:null},timer:null};
+    const tick=()=>{try{if(MUS)musicSchedule(AC,MUS.bus,MUS.st,AC.currentTime+3);}catch(e){}};
+    tick();MUS.timer=setInterval(tick,800);
+  }catch(e){MUS=null;}
+}
+function musicStop(){
+  if(!MUS)return;const M=MUS;MUS=null;
+  try{clearInterval(M.timer);M.g.gain.setTargetAtTime(0.0001,AC.currentTime,0.35);setTimeout(()=>{try{M.out.disconnect();}catch(e){}},2500);}catch(e){}
+}
+document.addEventListener('pointerdown',()=>{try{musicStart();}catch(e){}},{passive:true});
+document.addEventListener('visibilitychange',()=>{try{if(document.hidden)musicStop();else musicStart();}catch(e){}});
 function gameBell(dur,vol){const t0=AC.currentTime+0.02,RATE=16,n=Math.max(2,Math.round(dur*RATE)),base=1180,parts=[[.5,.22],[1,1],[2.32,.55],[3.87,.32],[5.61,.18]];
   const out=AC.createGain();out.gain.value=vol||.5;const cmp=AC.createDynamicsCompressor();out.connect(cmp);cmp.connect(AC.destination);
   for(let k=0;k<n;k++){const t=t0+k/RATE,last=k===n-1,dec=last?1.1:.16,amp=(k%2?.78:1)*(last?1:Math.min(1,1.15-k/n*.35));
@@ -2453,16 +2575,18 @@ function startRace(rid,hid,hid2){
   /* jinetes y herrajes: manual (eliges al inscribir) o automático (decide el entrenador) */
   const rides={},shoeBuy=[];
   {const hsR=[h,h2].filter(Boolean);const auto=hsR.some(x=>x.auto)||G.tauto;
-   const tp=auto?trainerRides(r,hsR):null;
+   hsR.forEach(x=>{if(auto){const dg=trainerDope(x,r);if(dg){x.dopeId=dg.id;x.dopeBoost=dg.boost;x.tdope=true;}}});
+   const pre=UI.ar&&UI.ar.rid===rid?UI.ar:null,tp=auto?(pre?pre.rides:trainerRides(r,hsR)):null;
    hsR.forEach(x=>{
      let jid=tp?tp[x.id]:((UI.rk&&UI.rk[x.id]&&UI.rk[x.id].j)||'J0');
      if(!STAFF.J.some(m=>m.id===jid))jid='J0';rides[x.id]=jid;
-     let S=null;if(auto){S=trainerShoe(x,r);}else{const sid=UI.rk&&UI.rk[x.id]&&UI.rk[x.id].s;S=sid?SHOES.find(z=>z.id===sid):null;}
+     let S=null;if(auto){if(pre&&x.id in pre.shoes){S=pre.shoes[x.id]?SHOES.find(z=>z.id===pre.shoes[x.id]):null;}else S=trainerShoe(x,r);}else{const sid=UI.rk&&UI.rk[x.id]&&UI.rk[x.id].s;S=sid?SHOES.find(z=>z.id===sid):null;}
      if(S&&G.money-r.fee*nE>=S.cost)shoeBuy.push([x,S]);});
    if(h2&&rides[h.id]===rides[h2.id]&&rides[h.id]!=='J0'){const alt=STAFF.J.find(m=>m.id!==rides[h.id]&&m.id!=='J0');rides[h2.id]=alt.id;}
-   if(h2&&rides[h.id]===rides[h2.id])rides[h2.id]='J0',rides[h.id]=rides[h.id]; /* ambos de casa: 2 aprendices distintos */}
+   if(h2&&rides[h.id]===rides[h2.id])rides[h2.id]='J0',rides[h.id]=rides[h.id]; /* ambos de casa: 2 aprendices distintos */
+if(auto)hsR.forEach(x=>{const mm=pre&&pre.meds?(pre.meds[x.id]?MEDS.find(z=>z.id===pre.meds[x.id]):null):trainerMed(x,r);if(mm&&G.money>=mm.cost+r.fee*nE){G.money-=mm.cost;x.cond=Math.min(100,x.cond+mm.cond);x.medBoost=mm.boost;x.medWeek=G.week;x.medName=mm.name;}});}
   shoeBuy.forEach(([x,S])=>{G.money-=S.cost;x.shoe={id:S.id,wk:S.wk+(staffOf('F').sk>=3?1:0)};});
-  UI.rk=null;
+  UI.rk=null;UI.ar=null;
   G.money-=r.fee*nE;r.ran=true;misDone('r');
   h.cond=clamp(h.cond-(20+r.D/30),0,100);if(h2)h2.cond=clamp(h2.cond-(20+r.D/30),0,100);
   const tr=TIERS.find(t=>t.id===r.tier);
@@ -2478,7 +2602,7 @@ function startRace(rid,hid,hid2){
   ents.forEach(e=>{if(e.you){e.jk=jkById(rides[e.h.id]);e.h._jk=e.jk;}});
   ents.forEach((e,i)=>{
     const st=stableOf(e.h);
-    e.lane=i;e.c1=st.c1;e.c2=st.c2;e.stable=st.name;
+    e.lane=i;e.c1=st.c1;e.c2=st.c2;e.stable=st.name;e.td=!!(e.you&&e.h.tdope);
     e.T=raceTime(e.h,r.D)+(r.bias||0)*(i-(ents.length-1)/2)/(ents.length-1)*0.06;e.react=reactionOf(e.h);
     e.g=clamp(1-0.18*(e.h.start-50)/50-0.18*T(r.D)*(50-e.h.stamina)/50,0.75,1.25);
     e.phase=Math.random()*6;
@@ -2487,9 +2611,9 @@ function startRace(rid,hid,hid2){
   /* sangradores: sin Lasix pueden sangrar en carrera y perder terreno */
   ents.forEach(e=>{if(!e.you)return;const x=e.h;if(bldOf(x)&&!x.lx&&Math.random()<0.35){e.T=+(e.T*1.012).toFixed(3);e.bled=true;}x.lx=false;if(x.dopeId)x.dpr=G.week;});
   const dopeK=h.dopeId?DRUGS.find(x=>x.id===h.dopeId):null;
-  h.medBoost=0;h.dopeBoost=0;h.dopeId=null;h.jkB=0;if(h2){h2.medBoost=0;h2.dopeBoost=0;h2.dopeId=null;h2.jkB=0;}
+  h.medBoost=0;h.dopeBoost=0;h.dopeId=null;h.jkB=0;h.tdope=false;if(h2){h2.medBoost=0;h2.dopeBoost=0;h2.dopeId=null;h2.jkB=0;h2.tdope=false;}
   RACE={r,h,ents,done:false,skip:false,tr,start:0,snd:{},dope:dopeK};
-  audioInit();crowdStart();
+  audioInit();musicStop();crowdStart();
   $('#rMute').textContent=G.mute?'🔇':'🔊';
   closeSheet();
   $('#race').classList.remove('hidden');
@@ -2497,7 +2621,7 @@ function startRace(rid,hid,hid2){
   $('#rSub').textContent=`${gTxt(r,tr)} · Bolsa ${fmt(r.purse)} · ${r.D} yardas · Récord ${fmtT(G.records[r.D].t)}`;
   $('#rRes').innerHTML='';$('#rSkip').style.display='';$('#rClock').textContent='0.00';$('#rCall').innerHTML='';camBtn();
   const cv=$('#cv');const dpr=window.devicePixelRatio||1;
-  applyTZ();sizeRace();
+  applyTZ();sizeRace();raceFit();try{if(!G.rnofull&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}catch(e){}
   RACE.start=performance.now();
   requestAnimationFrame(raceLoop);
 }
@@ -2535,7 +2659,24 @@ function shade(hex,amt){
   const c=v=>clamp(v+amt,0,255);
   return `rgb(${c(n>>16)},${c((n>>8)&255)},${c(n&255)})`;
 }
-function applyTZ(){const w=$('#rWrap');if(w)w.style.width=Math.round((G.tz||0.9)*100)+'%';}
+/* pista a pantalla completa: en celular vertical se gira de lado para que los caballos se vean grandes */
+function raceFit(){
+  const rc=$('#race'),cv=$('#cv'),wr=$('#rWrap');if(!rc||!cv||!wr||rc.classList.contains('hidden'))return;
+  const on=!!(RACE&&!RACE.done&&!G.rnofull);
+  rc.classList.remove('rfull','port');rc.style.width='';rc.style.height='';cv.style.width='';cv.style.height='';
+  RV.Z=on?1.3:1;
+  if(!on){RV.W=640;wr.style.cssText='position:relative';wr.style.width=Math.round((G.tz||0.9)*100)+'%';if(RACE)sizeRace();return;}
+  const vw=window.innerWidth,vh=window.innerHeight,port=vh>vw;
+  rc.classList.add('rfull');if(port){rc.classList.add('port');rc.style.width=vh+'px';rc.style.height=vw+'px';}else{rc.style.width='';rc.style.height='';}
+  wr.style.cssText='position:relative;flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center';
+  const Wb=wr.clientWidth,Hb=wr.clientHeight;
+  if(Wb>0&&Hb>0){RV.W=clamp(Math.round(RV.H*Wb/Hb),560,1300);const ch=Math.round(Wb*RV.H/RV.W);cv.style.width=Wb+'px';cv.style.height=Math.min(Hb,ch)+'px';}
+  sizeRace();
+  try{drawRace(RACE.lt||0);}catch(e){}
+}
+window.addEventListener('resize',()=>{try{raceFit();}catch(e){}});
+window.addEventListener('orientationchange',()=>{try{setTimeout(raceFit,200);}catch(e){}});
+function applyTZ(){const w=$('#rWrap');if(w&&!$('#race').classList.contains('rfull'))w.style.width=Math.round((G.tz||0.9)*100)+'%';}
 function sizeRace(){const cv=$('#cv');if(!cv||!RACE)return;const dpr=Math.min(2,window.devicePixelRatio||1);cv.width=Math.floor((cv.clientWidth||360)*dpr);cv.height=Math.floor(cv.width*RV.H/RV.W);}
 /* ===== Carrera animada: cámara lateral que sigue al líder ===== */
 const RV={W:640,H:470,PX:7.7,S0:200,TOP:215};
@@ -2562,6 +2703,7 @@ function drawRace(tau){
   const cv=$('#cv');const c=cv.getContext&&cv.getContext('2d');if(!c||!RACE)return;
   const W=RV.W,H=RV.H,TOP=RV.TOP,PX=RV.PX,S0=RV.S0,D=RACE.r.D,n=RACE.ents.length,FIN=S0+D*PX;
   const k=cv.width/W;c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,W,H);
+  const Z=RV.Z||1;if(Z>1){c.save();c.setTransform(k*Z,0,0,k*Z,0,-k*Z*(H-H/Z));} /* pantalla completa: se acerca la escena (el encabezado queda fijo) */
   const few=n<=6,sp=n>1?Math.min(few?(n<=2?46:34):26,(few?(n<=2?60:150):168)/(n-1)):0,ly=few?(i=>338+(i-(n-1)/2)*sp):(i=>250+i*sp),S=n<=2?1.5:n<=4?1.35:few?1.25:1.12;
   const lead=Math.max(...RACE.ents.map(e=>posOf(e,tau,D)));
   const tgt=Math.max(0,Math.min(S0+camFocus(tau,D,lead)*PX-380,FIN+300-W));
@@ -2605,6 +2747,7 @@ function drawRace(tau){
    for(const e of RACE.ents){const p=POST[e.lane],cx=6,cy=ly(e.lane)-18*S-bs/2;
      c.fillStyle=p.bg;c.strokeStyle='rgba(0,0,0,.6)';c.lineWidth=1.5;c.beginPath();c.rect(cx,cy,bs,bs);c.fill();c.stroke();
      c.fillStyle=p.fg;c.font='bold '+Math.round(bs*0.7)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(e.lane+1,cx+bs/2,cy+bs/2+1);c.textBaseline='alphabetic';}}
+  if(Z>1)c.restore();
   /* encabezado: nombre de la carrera y distancia + barra de avance */
   {const r=RACE.r,g=(typeof gradeOf==='function')?gradeOf(r):0;let nm=String(r.name||'Carrera');if(!/yd/i.test(nm))nm+=' · '+D+' yd';
    c.fillStyle='rgba(0,0,0,.58)';c.fillRect(0,0,W,42);c.textAlign='center';c.font='bold 13px system-ui,sans-serif';c.fillStyle='#ffe08a';c.fillText((g?'G'+g+' · ':'')+nm.toUpperCase(),W/2,16);
@@ -3031,7 +3174,7 @@ function drawJockey(ctx,e,ph,gal,mk){
 }
 function finishRace(){
   if(RACE&&RACE.pj)return pjFinish();
-  if(!RACE||RACE.done)return;RACE.done=true;
+  if(!RACE||RACE.done)return;RACE.done=true;try{raceFit();screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock();}catch(e){}
   const {r,ents}=RACE;
   const D=r.D;
   const res=[...ents].sort((a,b)=>a.T-b.T);
@@ -3065,9 +3208,9 @@ function finishRace(){
       if(Math.random()<p&&!h.preg){const st=sellTo(h);G.money+=CLAIM;addTx('Reclamado',h,CLAIM,st.name);G.horses=G.horses.filter(x=>x.id!==h.id);
         cm=`<div class="recban" style="background:#f2d3ce;color:#8c261b">⚠ ¡${esc(h.name)} fue reclamado por ${esc(st.name)}! Recibes ${fmt(CLAIM)}.</div>`;}
     }
-    if(caught){const pen=dopePen(dk,r.purse);G.money-=pen.fine;h.sus=pen.sus;h.vl=3;h.dopeCount=(h.dopeCount||0)+1;G.dopeN=(G.dopeN||0)+1;G.trSus=Math.max(G.trSus||0,pen.tr);
-      cm+=`<div class="recban" style="background:#f2d3ce;color:#8c261b">🚫 ¡Control antidopaje positivo! ${esc(h.name)} (${dk.name}, clase ${dk.cls}). Descalificado: la bolsa se redistribuye entre los demás. Multa de ${fmt(pen.fine)}${pen.mult>1?` (reincidencia ×${pen.mult})`:''}, ${pen.sus} semanas de suspensión, tu entrenador queda suspendido ${pen.tr} semanas y el caballo entra a la lista veterinaria: controles en sus próximas 3 carreras.</div>`;}
-    else if(dk)cm+=`<div class="sub" style="margin:6px 0">🧪 Control antidopaje: negativo.</div>`;
+    if(caught){const pen=dopePen(dk,r.purse);if(e.td){G.trCaught=G.trCaught||{};const tid=G.staff.T.id;G.trCaught[tid]=(G.trCaught[tid]||0)+1;G.stf=G.stf||{};const so=G.stf[tid]=G.stf[tid]||{hist:[]};so.mult=Math.max(0.6,(so.mult||1)*0.8);applyStaffFees();cm+=`<div class="recban" style="background:#f2d3ce;color:#8c261b">🕵️ ${esc(staffOf('T').name)} aplicó la sustancia por su cuenta y asume la multa de ${fmt(pen.fine)}. Su tarifa baja por el escándalo${G.trCaught[tid]>=2?' y lo despides: es reincidente':''}.</div>`;if(G.trCaught[tid]>=2)G.staff.T={id:'T0',s:curSeason()};}else G.money-=pen.fine;h.sus=pen.sus;h.vl=3;h.dopeCount=(h.dopeCount||0)+1;G.dopeN=(G.dopeN||0)+1;G.trSus=Math.max(G.trSus||0,pen.tr);
+      cm+=`<div class="recban" style="background:#f2d3ce;color:#8c261b">🚫 ¡Control antidopaje positivo! ${esc(h.name)} (${dk.name}, clase ${dk.cls}). Descalificado: la bolsa se redistribuye entre los demás. ${e.td?'Multa a cargo de tu entrenador':'Multa de '+fmt(pen.fine)}${pen.mult>1?` (reincidencia ×${pen.mult})`:''}, ${pen.sus} semanas de suspensión, tu entrenador queda suspendido ${pen.tr} semanas y el caballo entra a la lista veterinaria: controles en sus próximas 3 carreras.</div>`;}
+    else if(dk)cm+=`<div class="sub" style="margin:6px 0">🧪 Control antidopaje: negativo.${e.td?' (tu entrenador lo aplicó por su cuenta)':''}</div>`;
     if(G.horses.includes(h)&&!cm.includes('reclamado')){
       if(e.bled){h.bldK=1;cm+=`<div class="recban" style="background:#f6e3c2;color:#7a4a00">🩸 ${esc(h.name)} sangró por la nariz en la carrera (hemorragia pulmonar por esfuerzo) y perdió terreno. Ya está registrado como sangrador: en su próxima carrera puede correr con Lasix.</div>`;}
       {const wl=raceWear(h,D,i===0?1.1:1);if(wl)cm+=`<div class="sub" style="margin:6px 0">💨 Desgaste de la carrera: ${wearTxt(wl)} (se recupera entrenando o descansando)</div>`;}
@@ -3534,9 +3677,12 @@ function leagueEvolve(rep,closed){
   rep.news.push(`🧬 Crianza de las cuadras: ${up.slice(0,2).map(o=>o.n).join(' y ')} invirtieron y mejoraron; ${up.slice(-2).map(o=>o.n).join(' y ')} se atrasaron por falta de dinero.`);
 }
 function weekReport(){
+  TN.length=0;
+  try{for(const h of G.horses){if(h.auto||G.tauto){trainerCare(h);}}}catch(e){}
   try{for(const h of G.horses){if((h.auto||G.tauto)&&h.status==='race'&&!h.listed&&h.trWeek!==G.week){const x=trainerPick(h);if(x)doProg(h,x);}}}catch(e){}
   healFields();
   const rep={upkeep:0,stud:0,births:[],news:[],sold:[]};
+  if(TN.length){TN.splice(0).forEach(t=>rep.news.push(t));}
   // 1) simular las carreras que tú no corriste
   const tierName=id=>TIERS.find(t=>t.id===id).name;
   const wins=[];let dopeN=0;
@@ -3915,6 +4061,7 @@ function helpSheet(){
   <button class="btn ghost" data-act="theme">🎨 Tema: ${({dia:'Día',atardecer:'Atardecer',noche:'Noche'})[document.documentElement.dataset.theme]||'Día'} (tocar para cambiar)</button>
   <button class="btn ghost" data-act="achs">🏅 Logros y metas${G.noAch?' (ocultos)':''}</button>
   <button class="btn ghost" id="menuMute" data-act="mute">${G.mute?'Sonido: apagado':'Sonido: encendido'}</button>
+  <button class="btn ghost" id="menuMus" data-act="music">${G.nomus?'🎵 Música: apagada':'🎵 Música: encendida'}</button>
   <button class="btn ghost" data-act="voz">${G.voz===false?'🎙 Voz del narrador: apagada':'🎙 Voz del narrador: encendida'}</button>
   <button class="btn ghost" data-act="setup">Nombre y colores de la cuadra</button>
   <button class="btn ghost" data-act="expo">💾 Exportar partida (respaldo)</button>
@@ -4291,7 +4438,7 @@ function pjAnim(go,me,out,drMap){
   const D=go.D;
   const ents=go.ents.map(e=>({h:{name:e.n,coat:e.coat,sex:e.sex},you:e.pid===me,lane:e.lane,c1:e.c1,c2:e.c2,stable:e.own,T:e.T,react:e.rc,g:e.g,phase:e.ph,dope:null,pjdr:drMap[e.pid]||[]})).sort((a,b)=>a.lane-b.lane);
   RACE={r:{name:'Parejera',D,purse:0,tier:'pj'},h:null,ents,done:false,skip:false,tr:null,start:0,snd:{},dope:null,pj:{out,go,me}};
-  audioInit();crowdStart();
+  audioInit();musicStop();crowdStart();
   $('#rMute').textContent=G.mute?'🔇':'🔊';
   closeSheet();
   $('#race').classList.remove('hidden');
@@ -4299,12 +4446,12 @@ function pjAnim(go,me,out,drMap){
   const pot=Object.values(go.bets).reduce((s,b)=>s+(+b||0),0);
   $('#rSub').textContent='Carrera no oficial · Mano a mano · En juego '+fmt(pot);
   $('#rRes').innerHTML='';$('#rSkip').style.display='';$('#rClock').textContent='0.00';$('#rCall').innerHTML='';camBtn();
-  applyTZ();sizeRace();
+  applyTZ();sizeRace();raceFit();try{if(!G.rnofull&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}catch(e){}
   RACE.start=performance.now();
   requestAnimationFrame(raceLoop);
 }
 function pjFinish(){
-  if(!RACE||RACE.done)return;RACE.done=true;
+  if(!RACE||RACE.done)return;RACE.done=true;try{raceFit();screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock();}catch(e){}
   const {out,go}=RACE.pj;
   const res=[...RACE.ents].sort((a,b)=>a.T-b.T||a.lane-b.lane);
   crowdStop();
@@ -4887,8 +5034,10 @@ function clickMain(e){
     case 'tutend':try{localStorage.setItem('hdm_tut','1');}catch(e){}closeSheet();break;
     case 'tutgo':{try{localStorage.setItem('hdm_tut','1');}catch(e){}closeSheet();if(v==='lab'){labSheet();}else{UI.tab=v;render();toast('Puedes volver al tutorial desde el menú ⋯');}break;}
     case 'theme':{const L=['dia','atardecer','noche'];const cur=document.documentElement.dataset.theme||'dia';const nx=L[(L.indexOf(cur)+1)%3];document.documentElement.dataset.theme=nx;try{localStorage.setItem('hdm_theme',nx);}catch(e){}t.textContent='🎨 Tema: '+({dia:'Día',atardecer:'Atardecer',noche:'Noche'})[nx]+' (tocar para cambiar)';break;}
-    case 'mute':G.mute=!G.mute;save();if(G.mute)crowdStop();else if(RACE&&!RACE.done){audioInit();crowdStart();}const mb=$('#rMute');if(mb)mb.textContent=G.mute?'🔇':'🔊';const m2=$('#menuMute');if(m2)m2.textContent=G.mute?'Sonido: apagado':'Sonido: encendido';break;
-    case 'endrace':narStop();$('#race').classList.add('hidden');RACE=null;render();break;
+    case 'rfull':G.rnofull=!G.rnofull;save();raceFit();toast(G.rnofull?'Pista en tamaño normal':'Pista a pantalla completa');break;
+    case 'music':G.nomus=!G.nomus;save();if(G.nomus)musicStop();else musicStart();{const m3=$('#menuMus');if(m3)m3.textContent=G.nomus?'🎵 Música: apagada':'🎵 Música: encendida';}break;
+    case 'mute':G.mute=!G.mute;save();if(G.mute){crowdStop();musicStop();}else if(RACE&&!RACE.done){audioInit();crowdStart();}else musicStart();const mb=$('#rMute');if(mb)mb.textContent=G.mute?'🔇':'🔊';const m2=$('#menuMute');if(m2)m2.textContent=G.mute?'Sonido: apagado':'Sonido: encendido';break;
+    case 'endrace':narStop();$('#race').classList.add('hidden');RACE=null;render();musicStart();break;
     case 'replay':startReplay();break;
     case 'rcam':G.cam=G.cam==='mio'?'lider':'mio';save();camBtn();toast(G.cam==='mio'?'🎥 La cámara sigue a tu caballo':'🎥 La cámara sigue al líder');break;
     case 'voz':G.voz=G.voz===false;save();t.textContent=G.voz===false?'🎙 Voz del narrador: apagada':'🎙 Voz del narrador: encendida';if(G.voz!==false&&window.speechSynthesis&&!speechSynthesis.getVoices().some(v=>/^es/i.test(v.lang)))toast('Tu dispositivo no tiene voz en español: el narrador se verá en texto');break;
@@ -4948,6 +5097,7 @@ function clickMain(e){
     case 'tplan':{const h=H(id);if(!h)break;const x=trainerPick(h);if(!x){toast('Sin entreno posible esta semana');break;}
       const r=doProg(h,x);if(r.err){if(r.err!=='x')toast(r.err);break;}
       save();render();showHorse(id);toast(`🧑‍🏫 ${staffOf('T').name} eligió ${x.ico} ${x.name}: ${r.txt.length?r.txt.join(', '):'sin mejoras'}`);break;}
+    case 'autorun':startRace(id,t.dataset.h,t.dataset.h2||undefined);break;
     case 'tmode':{G.tauto=!G.tauto;save();staffSheet();toast(G.tauto?'🧑‍🏫 Entrenador en automático para toda la cuadra':'Entreno manual (o por caballo)');break;}
     case 'tauto':{const h=H(id);if(!h)break;h.auto=!h.auto;save();showHorse(id);toast(h.auto?'🧑‍🏫 El entrenador decidirá el entreno cada semana':'Plan automático apagado');break;}
     case 'dope':{const h=H(id),x=DRUGS.find(q=>q.id===t.dataset.p);if(!h||!x||h.dopeId||G.money<x.cost)break;
@@ -5006,7 +5156,7 @@ function clickMain(e){
       else{G.name=n;G.colors={c1:SETUP.c1,c2:SETUP.c2};save();}
       SETUP.first=false;SETUP.done=true;closeSheet();render();toast('Cuadra: '+n);try{if(!localStorage.getItem('hdm_tut'))setTimeout(()=>tutSheet(0),350);}catch(e){}break;}
     case 'newgame':setupSheet({fresh:true,name:'Cuadra Los Aztecas'});break;
-    case 'week':{const ae=autoEntry();if(ae){save();toast(`🧑‍🏫 ${staffOf('T').name} inscribió a ${ae.h.name}${ae.h2?' y '+ae.h2.name:''} en ${ae.r.name.split(' · ')[0]}`);startRace(ae.r.id,ae.h.id,ae.h2?ae.h2.id:undefined);break;}
+    case 'week':{const ae=autoEntry();if(ae){save();autoRaceSheet(ae);break;}
       misDone('w');const rep=weekReport();render();showReport(rep);break;}
     case 'train':{const h=H(id),k=t.dataset.k;const c=trainCost(h,k);if(G.money<c||h.cond<30)break;if(G.trSus>0){toast('⛔ Tu entrenador está suspendido '+G.trSus+' semanas más');break;}
       const tired=h.cond<45&&Math.random()<0.25;G.money-=c;h.cond-=15;const gain0=Math.max(1,Math.round(1+Math.random()*2*(1-h[k]/105)))+(Math.random()<Math.max(0,staffOf('T').sk-50)/100?1:0);const gr=applyGain(h,k,gain0);const gain=gr.rec+gr.gr;
