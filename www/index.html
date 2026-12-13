@@ -1936,7 +1936,7 @@ const PH={imgs:{},cache:{},busy:false};
 PH.masks={};try{const mb=new Image();mb.onload=()=>{PH.masks.semental_b=mb;fillPhotos();};mb.src='img/mask_semental_b.png';}catch(e){}
 ['semental','venta','yegua','potro'].forEach(k=>{try{const i=new Image(),m=new Image();let n=0;const go=()=>{if(++n===2){PH.masks[k]=m;PH.imgs[k]=i;fillPhotos();}};i.onload=go;m.onload=go;i.src='img/foto_'+k+'.webp';m.src='img/mask_'+k+'.png';}catch(e){}});
 const phSm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x);};
-const PHN={'semental|tordillo':[1000,667],'semental|alazán':[1000,838],'semental|bayo':[1000,838],'semental|negro':[1000,800],'yegua|palomino':[1000,667],'yegua|bayo':[1000,674],'yegua|tordillo':[1000,665],'potro|tordillo':[1000,667],'potro|bayo':[1000,1034]};
+const PHN={'semental|tordillo':[1000,667],'semental|alazán':[1000,838],'semental|bayo':[1000,838],'semental|negro':[1000,800],'yegua|palomino':[1000,667],'yegua|bayo':[1000,674],'yegua|tordillo':[1000,665],'potro|tordillo':[1000,667],'potro|bayo':[1000,1034],'semental|zaino':[603,494],'potro|palomino':[579,649]};
 const phFile=c=>String(c).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function phImg(kind,coat,c1,c2,cls,num){const nat=PHN[kind+'|'+(coat||'bayo')];
   if(nat)return `<img class="hph" data-nat="1" style="aspect-ratio:${nat[0]}/${nat[1]}" src="img/foto_${kind}_${kind==='semental'&&coat==='bayo'?'alazan':phFile(coat)}.webp" alt="">`;
