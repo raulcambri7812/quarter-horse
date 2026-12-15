@@ -890,9 +890,55 @@ const $=s=>document.querySelector(s);
 const $$=s=>document.querySelectorAll(s);
 const PG_N=5;let CURSLOT=0;try{CURSLOT=Math.max(0,Math.min(PG_N-1,+localStorage.getItem('hdm_slot')||0));}catch(e){}
 const pgKey=n=>n?KEY+'_p'+n:KEY,kk=()=>pgKey(CURSLOT);
-function save(){try{progCheck();}catch(e){}try{localStorage.setItem(kk(),JSON.stringify(G));}catch(e){}}
+/* ===== Cifrado de partidas: ChaCha20 + HMAC-SHA256 (síncrono) ===== */
+const _K256=new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function sha256(m){const l=m.length,n=((l+9+63)>>6)<<6,b=new Uint8Array(n);b.set(m);b[l]=0x80;const dv=new DataView(b.buffer);dv.setUint32(n-4,(l*8)>>>0);dv.setUint32(n-8,Math.floor(l/536870912));
+  let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;const w=new Uint32Array(64);
+  for(let o=0;o<n;o+=64){for(let i=0;i<16;i++)w[i]=dv.getUint32(o+i*4);
+    for(let i=16;i<64;i++){const a=w[i-15],c=w[i-2];w[i]=(w[i-16]+(((a>>>7)|(a<<25))^((a>>>18)|(a<<14))^(a>>>3))+w[i-7]+(((c>>>17)|(c<<15))^((c>>>19)|(c<<13))^(c>>>10)))>>>0;}
+    let a=h0,bb=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+    for(let i=0;i<64;i++){const t1=(h+(((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)))+((e&f)^(~e&g))+_K256[i]+w[i])>>>0,t2=((((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)))+((a&bb)^(a&c)^(bb&c)))>>>0;h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=bb;bb=a;a=(t1+t2)>>>0;}
+    h0=(h0+a)>>>0;h1=(h1+bb)>>>0;h2=(h2+c)>>>0;h3=(h3+d)>>>0;h4=(h4+e)>>>0;h5=(h5+f)>>>0;h6=(h6+g)>>>0;h7=(h7+h)>>>0;}
+  const out=new Uint8Array(32),ov=new DataView(out.buffer);[h0,h1,h2,h3,h4,h5,h6,h7].forEach((x,i)=>ov.setUint32(i*4,x));return out;}
+function hmac256(key,msg){const k=new Uint8Array(64);k.set(key.length>64?sha256(key):key);const ip=new Uint8Array(64+msg.length),op=new Uint8Array(96);
+  for(let i=0;i<64;i++){ip[i]=k[i]^0x36;op[i]=k[i]^0x5c;}ip.set(msg,64);op.set(sha256(ip),64);return sha256(op);}
+function chachaXor(key,nonce,data){const out=new Uint8Array(data.length),st=new Uint32Array(16),x=new Uint32Array(16),kv=new DataView(key.buffer,key.byteOffset,32),nv=new DataView(nonce.buffer,nonce.byteOffset,12);
+  st[0]=0x61707865;st[1]=0x3320646e;st[2]=0x79622d32;st[3]=0x6b206574;for(let i=0;i<8;i++)st[4+i]=kv.getUint32(i*4,true);st[12]=0;for(let i=0;i<3;i++)st[13+i]=nv.getUint32(i*4,true);
+  const R=(v,c)=>(v<<c)|(v>>>(32-c));
+  const Q=(a,b,c,d)=>{x[a]=(x[a]+x[b])>>>0;x[d]=R(x[d]^x[a],16);x[c]=(x[c]+x[d])>>>0;x[b]=R(x[b]^x[c],12);x[a]=(x[a]+x[b])>>>0;x[d]=R(x[d]^x[a],8);x[c]=(x[c]+x[d])>>>0;x[b]=R(x[b]^x[c],7);};
+  const ks=new Uint8Array(64),kd=new DataView(ks.buffer);
+  for(let p=0;p<data.length;p+=64){x.set(st);for(let r=0;r<10;r++){Q(0,4,8,12);Q(1,5,9,13);Q(2,6,10,14);Q(3,7,11,15);Q(0,5,10,15);Q(1,6,11,12);Q(2,7,8,13);Q(3,4,9,14);}
+    for(let i=0;i<16;i++)kd.setUint32(i*4,(x[i]+st[i])>>>0,true);const m=Math.min(64,data.length-p);for(let i=0;i<m;i++)out[p+i]=data[p+i]^ks[i];st[12]=(st[12]+1)>>>0;}
+  return out;}
+const _u8=s=>new TextEncoder().encode(s);
+let _QK1=null,_QK2=null;function _qk(){if(!_QK1){const a=['QHS','Polvora','Games','v2'],b=['sierra','dorada','hipodromo','candado'];_QK1=sha256(_u8(a.join('·')+'#enc'));_QK2=sha256(_u8(b.join('~')+'#mac'));}return [_QK1,_QK2];}
+function _b64(u){let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s);}
+function _unb64(t){const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
+function _hex(u){let s='';for(let i=0;i<u.length;i++)s+=(u[i]<16?'0':'')+u[i].toString(16);return s;}
+function encSave(str){const [k1,k2]=_qk(),nonce=new Uint8Array(12);try{crypto.getRandomValues(nonce);}catch(e){for(let i=0;i<12;i++)nonce[i]=Math.floor(Math.random()*256);}
+  const ct=chachaXor(k1,nonce,_u8(str)),mm=new Uint8Array(12+ct.length);mm.set(nonce);mm.set(ct,12);return 'QHS2.'+_b64(nonce)+'.'+_b64(hmac256(k2,mm))+'.'+_b64(ct);}
+/* devuelve {ok:true,str} | {ok:false} si fue alterada | null si no es un guardado cifrado */
+function decSave(t){if(typeof t!=='string'||t.indexOf('QHS2.')!==0)return null;try{const p=t.split('.');if(p.length!==4)return{ok:false};const [k1,k2]=_qk(),nonce=_unb64(p[1]),mac=_unb64(p[2]),ct=_unb64(p[3]);
+  const mm=new Uint8Array(12+ct.length);mm.set(nonce);mm.set(ct,12);const e=hmac256(k2,mm);let d=0;for(let i=0;i<32;i++)d|=e[i]^mac[i];if(d||mac.length!==32)return{ok:false};
+  return{ok:true,str:new TextDecoder().decode(chachaXor(k1,nonce,ct))};}catch(e){return{ok:false};}}
+function readSlotRaw(n){const t=localStorage.getItem(pgKey(n));if(!t)return null;const d=decSave(t);if(d===null)return{str:t,enc:false};return d.ok?{str:d.str,enc:true}:{bad:true};}
+/* candado global: si alguna partida está modificada, solo se puede jugar esa hasta que la borren */
+function pgBad(n){try{const r=readSlotRaw(n);if(!r)return false;if(r.bad)return true;const g=JSON.parse(r.str);if(g.mod)return true;if(g._sg&&sigBad(g))return true;}catch(e){}return false;}
+let LOCKSLOT=-1;try{for(let n=0;n<PG_N;n++)if(pgBad(n)){LOCKSLOT=n;break;}if(LOCKSLOT>=0)CURSLOT=LOCKSLOT;}catch(e){}
+/* ===== Candado de partida: detecta si se editó el dinero o los caballos fuera del juego ===== */
+function cyrb(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);}
+function sigOfV1(g){return cyrb([Math.round(g.money||0),g.week||0,g.name||'',g.nid||0,(g.horses||[]).map(h=>h.id).join(','),Math.round(g.earnS||0),g.mod?1:0].join('|')+'|QHS·Polvora·candado·v1');}
+function sigOf(g){return _hex(hmac256(_qk()[1],_u8(['v2',Math.round(g.money||0),g.week||0,g.name||'',g.nid||0,(g.horses||[]).map(h=>h.id).join(','),Math.round(g.earnS||0),g.mod?1:0].join('|')))).slice(0,32);}
+function sigBad(g){return String(g._sg).length>=32?g._sg!==sigOf(g):g._sg!==sigOfV1(g);}
+function sigCheck(){if(!G)return;let signed=false;try{signed=localStorage.getItem('hdm_signed')==='1';}catch(e){}
+  if(G._sg){if(sigBad(G)){G.mod=1;}}
+  else if(signed){G.mod=1;}
+  if(G.mod){LOCKSLOT=CURSLOT;setTimeout(()=>{try{toast('🔒 Partida modificada: juego en línea y otras partidas bloqueados hasta que la borres');}catch(e){}},1800);}}
+function save(){if(LOADBAD)return;try{progCheck();}catch(e){}try{G._sg=sigOf(G);localStorage.setItem('hdm_signed','1');}catch(e){}try{localStorage.setItem(kk(),encSave(JSON.stringify(G)));}catch(e){try{localStorage.setItem(kk(),JSON.stringify(G));}catch(e2){}}}
 const NAME_MAP=[[/All American(?!s)/g,'All Americas'],[/Dash For Cash/g,'Dash For Gold'],[/Rainbow Futurity/g,'Futurity Sierra Madre'],[/AQHA/g,'ACM'],[/First Down Dash/g,'Prime Round Dash'],[/Kiss My Hocks/g,'Kiss My Spurs'],[/Go Man Go/g,'Go Compa Go'],[/Easy Jet/g,'Easy Volt'],[/Corona Cartel/g,'Corona Escarlata'],[/Beduino/g,'Bedolla'],[/Zevi(?!\w)/g,'Zevro'],[/Power Jam/g,'Power Jade'],[/Three Bars/g,'Three Beacons'],[/Top Deck/g,'Top Pier'],[/Favorite Trick/g,'Favorite Prize'],[/Hennessy/g,'Hensley'],[/Favorite Cartel/g,'Favorite Captain'],[/Apollitical Jess/g,'Neutral Jay'],[/Mr Jess Perry/g,'Mr Jay Ferrin'],[/Flying Cowboy 123/g,'Flying Vaquero 321'],[/Walk Thru Fire/g,'Walk Thru Fire'],[/Dash Ta Fame/g,'Dash Ta Fame'],[/FDD Dynasty/g,'PRD Dynasty'],[/Valiant Hero(?!n)/g,'Valiant Egret'],[/Good Reason SA/g,'Great Reason MX'],[/Rocket Wrangler/g,'Rocket Grappler'],[/Find A Buyer/g,'Find A Buyer'],[/Heritage Place Futurity \(EE\.UU\.\)/g,'Heritage Plains Futurity (EE.UU.)'],[/Heritage Place Futurity/g,'Futurity Sierra Dorada'],[/Consignación Heritage Place/g,'Consignación Sierra Dorada MX'],[/Heritage Place México/g,'Subasta Sierra Dorada MX'],[/Heritage Place USA/g,'Heritage Plains USA'],[/en Heritage Place/g,'en la Subasta Sierra Dorada MX'],[/Heritage Place/g,'Subasta Sierra Dorada MX'],[/Super Selecta USA/g,'Heritage Place USA'],[/Super Selecta \(Estados Unidos\)/g,'Subasta Heritage Place (Estados Unidos)'],[/Super Selecta/g,'Heritage Place'],[/Dash For Gold Futurity/g,'Futurity Relámpago Dorado'],[/Raindrop Futurity/g,'Futurity Sierra Madre'],[/All Americas Futurity/g,'Gran Futurity de las Américas'],[/el All Americas/g,'la Gran Futurity de las Américas'],[/Clásico ACM/g,'Clásico Nacional'],[/Salón de la Fama de la ACM/g,'Salón de la Fama'],[/Keeneland Selecta/g,'Bluegrass Selecta'],[/Lazy E Ranch/g,'Lazy Elm Ranch'],[/Los Alamitos Million Futurity/g,'Heritage Million Futurity'],[/Los Alamitos Sale/g,'Pacific Alamos Sale'],[/Remington Park Sale/g,'Red Plains Park Sale'],[/Ruidoso Select/g,'Sierra Blanca Select'],[/Texas Classic Futurity/g,'Lone Star Classic Futurity'],[/West Texas Futurity/g,'Panhandle Futurity'],[/Oklahoma Futurity/g,'Sooner State Futurity'],[/Ruidoso Derby/g,'Sierra Blanca Derby'],[/Bank of America Challenge/g,'Frontier Bank Challenge'],[/Clásico Sunland/g,'Clásico Sol del Desierto'],[/Clásico Lone Star/g,'Clásico Estrella Solitaria'],[/Clásico Remington/g,'Clásico Parque Rojo'],[/Derby Los Alamitos/g,'Derby Álamos Dorados'],[/Allowance Los Alamitos/g,'Allowance Álamos Dorados'],[/Allowance Remington/g,'Allowance Parque Rojo'],[/Allowance Lone Star/g,'Allowance Estrella Solitaria'],[/Reclamación Sunland/g,'Reclamación Sol del Desierto'],[/José de Jesús Valdivia/g,'Jesús Valderrama'],[/Manuel Zavala(?!eta)/g,'Manuel Zavaleta']];
-function load(){try{let s=localStorage.getItem(kk());if(!s)return null;for(const [a,b] of NAME_MAP)s=s.replace(a,b);return JSON.parse(s);}catch(e){return null;}}
+let LOADBAD=false;
+function load(){try{const r=readSlotRaw(CURSLOT);if(!r)return null;if(r.bad){LOADBAD=true;return null;}let s=r.str;for(const [a,b] of NAME_MAP)s=s.replace(a,b);return JSON.parse(s);}catch(e){return null;}}
 function buildMap(){RHM={};for(const h of G.rivalHorses)RHM[h.id]=h;for(const h of (G.guests||[]))RHM[h.id]=h;}
 const RH=id=>RHM[id];
 
@@ -1433,6 +1479,7 @@ function sellTo(h,si0){
     const kind=h.sex==='M'?'semental':'yegua de cría';
     outReg(h,G.stables[si].name,{kind,age0:h.age,stud:h.sex==='M'?1:0,fs:{}});
     if(h.sex==='M'&&!h.legend&&h.age>=8)addRStud(si,h);
+    if(h.sex==='H'&&h.status==='retired'&&h.age>=8)try{rmInit();rmAdd(si,h);}catch(e){}
   }
   return G.stables[si];
 }
@@ -4536,6 +4583,33 @@ function leagueEvolve(rep,closed){
   const up=G.stables.map((x,i)=>({n:x.name,d:x.dl})).sort((a,b)=>b.d-a.d),dif=Math.round((G.lvlOff-prev)*10)/10;
   rep.news.push(`🧬 Crianza de las cuadras: ${up.slice(0,2).map(o=>o.n).join(' y ')} invirtieron y mejoraron; ${up.slice(-2).map(o=>o.n).join(' y ')} se atrasaron por falta de dinero.`);
 }
+/* ===== Yeguas de cría de las cuadras rivales: se preñan, paren y las venden cargadas ===== */
+function rmAdd(si,h){G.rmares=G.rmares||[];if(G.rmares.filter(m=>m.si===si).length>=7)return false;
+  const o=Object.assign({},h);['lot','price','seller','usaK','usaWin','listed','ask','rna','hip'].forEach(k=>delete o[k]);o.si=si;o.rest=o.rest||0;G.rmares.push(o);return true;}
+function rmInit(){if(G.rmares)return;G.rmares=[];
+  G.stables.forEach((st,si)=>{const t=trOf(si);const n=Math.max(1,Math.min(4,Math.round(0.8+t.cri*3.2+Math.random())));
+    for(let i=0;i<n;i++){const lv=(st.lvl||62)+rnd(-8,10),q=()=>Math.round(clamp(lv+randn()*6,35,92));
+      const m=lotFrom({name:genName('H'),sex:'H',coat:pick(COATS),speed:q(),start:q(),stamina:q(),dist:pick(DISTS),age:Math.round(rnd(200,380)),wins:Math.floor(rnd(0,6)),races:Math.floor(rnd(3,12)),earn:Math.round(rnd(0,300))*100},'mare',st.name);
+      m.status='retired';rmAdd(si,m);}});}
+function rmSire(m){const q=x=>Math.round(clamp(x+rnd(-2,9),30,99));return{id:'RS'+Math.floor(Math.random()*1e6),name:fakeSire().n,speed:q(m.speed),start:q(m.start),stamina:q(m.stamina),dist:pick(DISTS),coat:pick(COATS)};}
+function rmFoal(m,st){const s=m.preg.sire,sex=Math.random()<.5?'H':'M',q=(a,b)=>Math.round(clamp((a+b)/2+randn()*6,25,98));
+  const f=lotFrom({name:genName(sex),sex,coat:Math.random()<.5?s.coat:m.coat,speed:q(m.speed,s.speed),start:q(m.start,s.start),stamina:q(m.stamina,s.stamina),dist:pick([m.dist,s.dist]),age:Math.floor(rnd(0,3)),sireName:s.name},'foal',st.name);
+  f.damName=m.name;f.sireName=s.name;if(f.ped&&f.ped.d)f.ped.d.n=m.name;return f;}
+function rivMares(rep){rmInit();const out=[];
+  for(const m of G.rmares){const st=G.stables[m.si];if(!st){continue;}const t=trOf(m.si);
+    if(m.preg){m.preg.weeks--;if(m.preg.weeks<=0){const f=rmFoal(m,st);m.preg=null;m.rest=3;m.nf=(m.nf||0)+1;
+        if(G.auction.filter(x=>x.lot==='foal').length<14&&Math.random()<0.75){G.auction.push(f);st.cash=(st.cash||0)+Math.round(f.price*0.6);if(rep&&rep.news.length<16&&Math.random()<0.5)rep.news.push(`🍼 ${st.name}: nace un potro de ${m.name} y lo manda a la subasta`);}}}
+    else if(m.rest>0)m.rest--;
+    else if(Math.random()<0.28*(0.5+t.cri)){const sire=rmSire(m),fee=Math.min(40000,studFee(Math.round((sire.speed+sire.start+sire.stamina)/3)));
+      if(stCash(st)>fee*4){st.cash=stCash(st)-fee;m.preg={weeks:4,sire};}}}
+  /* ventas: en apuros o por oportunidad, prefiriendo yeguas cargadas */
+  G.stables.forEach((st,si)=>{const mine=G.rmares.filter(m=>m.si===si);if(!mine.length||G.auction.filter(x=>x.lot==='mare').length>=20)return;
+    const t=trOf(si),need=stCash(st)<200000,p=need?0.12:0.015*(1+t.amb);if(Math.random()>p)return;
+    const m=mine.filter(x=>x.preg)[0]||(need||mine.length>2?mine.sort((a,b)=>horseValue(a)-horseValue(b))[0]:null);if(!m)return;
+    const lot=lotFrom(m,'mare',st.name);lot.preg=m.preg?{weeks:m.preg.weeks,sire:Object.assign({},m.preg.sire)}:null;
+    lot.price=Math.max(300,Math.round(horseValue(lot)*1.15/50)*50);lot.name=m.name;lot.damName=m.damName;lot.sireName=m.sireName;lot.ped=m.ped||lot.ped;lot.wins=m.wins;lot.races=m.races;lot.earn=m.earn;
+    G.auction.push(lot);st.cash=(st.cash||0)+Math.round(lot.price*0.6);G.rmares.splice(G.rmares.indexOf(m),1);G.rmSold=(G.rmSold||0)+1;if(m.preg)G.rmSoldP=(G.rmSoldP||0)+1;
+    if(rep&&rep.news.length<16)rep.news.push(`🤰 ${st.name} pone a la venta a ${m.name}${m.preg?', una yegua cargada de '+m.preg.sire.name:''}${need?' (necesita liquidez)':''}`);});}
 /* ===== Números rojos: remate forzoso y fondo mínimo ===== */
 const MINFUND=15000,FORCE_FEE=0.94;
 function forceSell(h){ /* remate automático sin reserva: sale a lo que pague la sala */
@@ -4817,6 +4891,7 @@ function weekReport(){
     rep.news.push(`🏆 Esta semana se corre el ${FUT.NAME}: ${FUT.D} yd, bolsa ${fmt(FUT.PURSE)}`);
   }
   try{weekExtras(rep);}catch(e){errReport(e,'eventos');}
+  try{rivMares(rep);}catch(e){errReport(e,'yeguas rivales');}
   try{brokeCheck(rep);}catch(e){errReport(e,'quiebra');}
   G.news=[...rep.news.map(n=>'S'+G.week+' · '+n),...G.news].slice(0,12);
   save();
@@ -4941,15 +5016,15 @@ function tutSheet(i){i=Math.max(0,Math.min(TUT.length-1,+i||0));const q=TUT[i];
   <div class="row" style="gap:6px">${i>0?`<button class="btn ghost" style="flex:1" data-act="tut" data-v="${i-1}">◀ Atrás</button>`:''}${i<TUT.length-1?`<button class="btn" style="flex:1" data-act="tut" data-v="${i+1}">Siguiente ▶</button>`:`<button class="btn" style="flex:1" data-act="tutend">¡A jugar!</button>`}</div>
   <button class="btn ghost" data-act="tutend">Cerrar tutorial</button>`);}
 const SAVE_TAG='QHS1:';
-function pgInfo(n){try{const t=localStorage.getItem(pgKey(n));if(!t)return null;const o=JSON.parse(t);if(!o||!o.horses)return null;return {name:o.name||'Cuadra',ranch:o.ranch||'',season:Math.floor((o.week-1)/SEASON_WEEKS)+1,wk:((o.week-1)%SEASON_WEEKS)+1,money:o.money||0,hn:(o.horses||[]).length};}catch(e){return null;}}
+function pgInfo(n){try{const r=readSlotRaw(n);if(!r)return null;if(r.bad)return {name:'Partida dañada o modificada',ranch:'',season:0,wk:0,money:0,hn:0,bad:1};const o=JSON.parse(r.str);if(!o||!o.horses)return null;return {name:o.name||'Cuadra',ranch:o.ranch||'',season:Math.floor((o.week-1)/SEASON_WEEKS)+1,wk:((o.week-1)%SEASON_WEEKS)+1,money:o.money||0,hn:(o.horses||[]).length};}catch(e){return null;}}
 function partidasSheet(){
   try{save();}catch(e){}
   const rows=[];for(let n=0;n<PG_N;n++){const i=n===CURSLOT?{name:G.name||'Cuadra',season:curSeason(),wk:((G.week-1)%SEASON_WEEKS)+1,money:G.money||0,hn:G.horses.length}:pgInfo(n);
     const cur=n===CURSLOT;
     rows.push(`<div class="card" style="margin:6px 0;${cur?'outline:2px solid var(--gold)':''}"><div class="row"><b>Partida ${n+1}</b><span class="sp"></span>${cur?'<span class="sub">● en juego</span>':''}</div>`+
-      (i?`<div class="sub">${esc(i.name)} · Temp. ${i.season} · Sem ${i.wk} · ${i.hn} caballos · ${fmt(i.money)} USD</div><div class="row" style="gap:6px;margin-top:6px">${cur?'':`<button class="btn gold" style="flex:1" data-act="pgplay" data-v="${n}">Jugar</button><button class="btn ghost" data-act="pgdel" data-v="${n}">🗑</button>`}</div>`
-       :`<div class="sub">Espacio vacío</div><div class="row" style="margin-top:6px"><button class="btn gold" style="flex:1" data-act="pgnew" data-v="${n}">＋ Nueva partida aquí</button></div>`)+`</div>`);}
-  openSheet(`<h3>🗂 Mis partidas</h3><p class="sub">Tu partida actual se guarda sola. Puedes empezar otra en un espacio vacío y volver a esta cuando quieras: nada se borra.</p>${rows.join('')}<button class="btn ghost" style="margin-top:8px" data-act="close">Cerrar</button>`);
+      (i?`<div class="sub">${esc(i.name)} · Temp. ${i.season} · Sem ${i.wk} · ${i.hn} caballos · ${fmt(i.money)} USD</div><div class="row" style="gap:6px;margin-top:6px">${LOCKSLOT>=0&&n===LOCKSLOT?'<span class="sub" style="flex:1">🔒 Modificada</span><button class="btn red" data-act="pgdelmod">🗑 Borrar esta partida</button>':LOCKSLOT>=0?'<span class="sub">🔒 Bloqueada</span>':cur?'':`<button class="btn gold" style="flex:1" data-act="pgplay" data-v="${n}">Jugar</button><button class="btn ghost" data-act="pgdel" data-v="${n}">🗑</button>`}</div>`
+       :`<div class="sub">Espacio vacío</div><div class="row" style="margin-top:6px">${LOCKSLOT>=0?'<span class="sub">🔒 Bloqueado hasta borrar la partida modificada</span>':`<button class="btn gold" style="flex:1" data-act="pgnew" data-v="${n}">＋ Nueva partida aquí</button>`}</div>`)+`</div>`);}
+  openSheet(`<h3>🗂 Mis partidas</h3>${LOCKSLOT>=0?`<div class="note">🔒 Se detectó una modificación en la <b>partida ${LOCKSLOT+1}</b>. Las demás partidas y los espacios vacíos quedan bloqueados, y el juego en línea también. Se desbloquea al <b>borrar esa partida</b>.</div>`:''}<p class="sub">Tu partida actual se guarda sola. Puedes empezar otra en un espacio vacío y volver a esta cuando quieras: nada se borra.</p>${rows.join('')}<button class="btn ghost" style="margin-top:8px" data-act="close">Cerrar</button>`);
 }
 function pgSwitch(n){try{save();}catch(e){}try{localStorage.setItem('hdm_slot',String(n));}catch(e){}location.reload();}
 function saveCode(){return SAVE_TAG+btoa(unescape(encodeURIComponent(JSON.stringify(G))));}
@@ -5091,7 +5166,7 @@ function aucRivals(A,boost){let raises=0;const order=A.riv.slice().sort(()=>Math
   return raises;}
 function aucNew(h,reserve){const P=h.price||horseValue(h),start=Math.max(250,Math.round(P*0.3/250)*250);
   const A={h,start,bid:start-aucIncAt(start),lead:null,reserve:reserve||Math.round(P*rnd(0.7,1.0)*(h.rna?0.92:1)/50)*50,log:[],done:null,hip:aucHip(h),talk:aucTalk(h)};A.riv=aucBidders(h,start);
-  A.log.push(A.riv.length?`🔨 Sale a ${fmt(start)}. Hay ${A.riv.length} postor${A.riv.length>1?'es':''} en la sala.`:`🔨 Sale a ${fmt(start)}. La sala está tibia…`);A.log.unshift(A.talk.shift());A.log.push(A.talk.shift());return A;}
+  A.log.push(A.riv.length?`🔨 Sale a ${fmt(start)}. Hay ${A.riv.length} postor${A.riv.length>1?'es':''} en la sala.`:`🔨 Sale a ${fmt(start)}. La sala está tibia…`);A.log.unshift(A.talk.shift());A.log.push(A.talk.shift());A.log.push('🔨 '+aucFr('apertura',A));return A;}
 function aucMinBid(A){return A.bid+aucIncAt(A.bid);}
 function aucSheet(){const A=AUC;if(!A)return;const h=A.h,mine=A.lead==='me',nb=aucMinBid(A);{const e=document.getElementById('amx');if(e&&e.value&&document.activeElement===e)A.mx=e.value;}
   const who=A.lead==null?'Sin ofertas':mine?'🟢 Vas ganando tú':A.lead==='casa'?'🟠 Puja del vendedor':'🔴 Va ganando '+esc(stName(A.lead));
@@ -5104,14 +5179,25 @@ function aucSheet(){const A=AUC;if(!A)return;const h=A.h,mine=A.lead==='me',nb=a
   else{const sold=/VENDIDO|Vendido/.test(A.done),mn=/tuyo/.test(A.done)||A.sell;btns=`<style>@keyframes aucHit{0%{transform:scale(2.4) rotate(-18deg);opacity:0}55%{transform:scale(.9) rotate(4deg);opacity:1}75%{transform:scale(1.08)}100%{transform:scale(1) rotate(0)}}</style><div style="text-align:center;padding:8px;border-radius:14px;background:${sold?'#0f3a24':'#3b3b3b'};color:#fff7dd">${sold?'<img src="img/vendido.webp" alt="¡VENDIDO!" style="width:100%;border-radius:12px;animation:aucHit .6s ease-out;display:block">':'<div style="font-size:54px;animation:aucHit .55s ease-out">🔨</div><div style="font:900 40px/1.1 Georgia,serif;letter-spacing:2px">SIN VENDER</div>'}<div style="font:700 18px/1.3 Georgia,serif;margin-top:6px">${esc(A.done.replace(/^[^A-Za-zÁ-ú¡¿]*/,''))}</div></div>${A.sell?'<button class="btn gold" data-act="aucexit">Listo</button>':'<div class="row" style="gap:6px"><button class="btn gold" style="flex:1" data-act="aucnext">Siguiente lote ▶</button><button class="btn ghost" style="flex:1" data-act="aucexit">Salir</button></div>'}`;}
   openSheet(`<i id="aucm"></i><div class="row" style="align-items:center"><div class="sub" style="font-weight:700;flex:1">${A.done?'':(A.n===0?'⏱ Puja abierta':A.n===1?'🔨 ¡A la una!':'🔨🔨 ¡A las dos!')}</div><button class="btn ghost" style="flex:none;width:auto;min-width:0;display:inline-block;padding:4px 12px;white-space:nowrap" data-act="aucvoz" title="Voz del subastador">${AUCV?'🔊 Voz':'🔇 Voz'}</button></div><h3>🔨 Hip ${A.hip||'—'} · ${esc(h.name)}${h.preg?' 🤰':''}</h3>${statBars(h)}<div class="sub">Valor estimado: ${fmt(h.price||horseValue(h))} · ${A.sell?'<i>tu reserva es secreta para la sala</i>':'<i>el lote tiene precio de reserva (secreto)</i>'}</div>
    <div class="kv"><span>Oferta actual</span><b>${A.lead==null?'—':fmt(A.bid)}</b></div><div class="kv"><span>${who}</span><span>Siguiente: ${fmt(nb)}</span></div>
-   <div id="aucl" style="margin:8px 0;max-height:22vh;overflow:auto;font:16px/1.35 Georgia,'Times New Roman',serif;color:inherit">${A.log.slice(-12).map(l=>{const e=esc(l);return l.startsWith('🎙')?'<div style="font-style:italic;font-weight:700;font-size:17px;color:#e9b949;margin:3px 0">'+e+'</div>':l.startsWith('🔨')?'<div style="font-weight:700;font-size:17px;margin:3px 0">'+e+'</div>':'<div style="margin:2px 0">'+e+'</div>'}).join('')}</div>${btns}`);{const l=document.getElementById('aucl');if(l)l.scrollTop=l.scrollHeight;}try{vozLines(A);}catch(e){}}
+   <div id="aucb" style="display:flex;align-items:center;gap:10px;background:#131c15;color:${A.done&&/VENDIDO/.test(A.done)?'#fce588':'#f3efe2'};border:1px solid rgba(212,175,55,.4);border-radius:12px;padding:9px 12px;margin:6px 0;font:700 17px/1.3 Georgia,serif;animation:aucPop .25s ease-out;${A.done&&/VENDIDO/.test(A.done)?'box-shadow:0 0 14px rgba(212,175,55,.35);':''}"><span style="flex:none;font-size:22px">🔨</span><span>${esc(String([...A.log].reverse().find(l=>/^(🎙|🔨|🏷)/.test(l))||'¡Listos en la sala!').replace(/^[^A-Za-zÁ-ú¡¿"]*/,''))}</span></div><style>@keyframes aucPop{0%{transform:scale(.96);opacity:.5}100%{transform:scale(1);opacity:1}}</style><div id="aucl" style="margin:8px 0;max-height:22vh;overflow:auto;font:16px/1.35 Georgia,'Times New Roman',serif;color:inherit">${A.log.slice(-12).map(l=>{const e=esc(l);return l.startsWith('🎙')?'<div style="font-style:italic;font-weight:700;font-size:17px;color:#e9b949;margin:3px 0">'+e+'</div>':l.startsWith('🔨')?'<div style="font-weight:700;font-size:17px;margin:3px 0">'+e+'</div>':'<div style="margin:2px 0">'+e+'</div>'}).join('')}</div>${btns}`);{const l=document.getElementById('aucl');if(l)l.scrollTop=l.scrollHeight;}try{vozLines(A);}catch(e){}}
 function aucWinRival(A){const si=A.lead,h=A.h;G.stables[si].cash=stCash(G.stables[si])-A.bid;
-  if(h.lot==='stal'||h.usaK==='stal')addRStud(si,h);else if(!(h.lot==='mare'||h.usaK==='mare'))placeRival(h,si,{});
+  if(h.lot==='stal'||h.usaK==='stal')addRStud(si,h);else if(h.lot==='mare'||h.usaK==='mare')rmAdd(si,h);else placeRival(h,si,{});
   G.auction=G.auction.filter(x=>x!==h);G.news=['S'+G.week+' · 🔨 '+stName(si)+' se llevó a '+h.name+' en el remate por '+fmt(A.bid),...(G.news||[])].slice(0,12);}
 function aucTakeMine(A,price){const a=A.h;
   if(a.status==='race'&&!a.usaK&&racersN()>=maxRac()){toast('Tu cuadra ya tiene '+maxRac()+' corredores. Vende, dona o retira alguno primero');return false;}
   misDone('b');addTx('Compra en remate',a,price,a.seller);G.money-=price;a.br=a.br||(a.seller&&!/Consignación/.test(a.seller)?a.seller:'Criadero independiente');
   delete a.price;delete a.seller;delete a.lot;delete a.rna;G.horses.push(a);G.auction=G.auction.filter(x=>x!==a);save();render();return true;}
+/* ===== frases del martillero (variantes con {monto} {postor} {siguiente} {caballo} {lote}) ===== */
+const AUC_FR={
+ apertura:['¡Entra a pista el lote {lote}, {caballo}! ¡Pongan atención que hay calidad!','¡Señores, miren este ejemplar: {caballo}, listo para entrar a su nueva cuadra!','¡Abrimos puja por {caballo}! ¿Quién levanta la mano primero?','¡Lote {lote}, damas y caballeros! Les presento a {caballo}.','¡Atención, sala! Sale a remate {caballo}. ¿Quién abre la puja?','¡Pasa al frente {caballo}, lote {lote}! Un ejemplar que no se ve todos los días.','¡Vamos con el lote {lote}! {caballo} pide pista. ¿Quién se anima?'],
+ puja:['¡{monto}! ¡Ya lo tenemos en {monto}, por cortesía de {postor}!','¡{monto} ofrece {postor}! ¿Alguien da {siguiente}?','¡Se anima {postor} con {monto}! ¡No se queden atrás!','¡{monto} en la pizarra! ¡{postor} toma la delantera! ¿Quién sube a {siguiente}?','¡Tengo {monto} con {postor}! ¿Quién se atreve a {siguiente}?','¡{postor} mueve la paleta y deja la puja en {monto}!','¡Buena mano de {postor}! Vamos por {monto}. ¿Quién la supera?','¡{monto}, señores! {postor} no suelta el lote. ¿Alguien da {siguiente}?','¡Ahí va {postor} con {monto}! La sala está atenta.','¡{postor} sube la apuesta a {monto}! ¿Quién responde?'],
+ presion:['¡{monto} está sobre la mesa… ¿nadie sube?','¡Buen precio en {monto}! ¿No hay un empujón más antes de cerrar?','¡Oportunidad en {monto}… se nos va, se nos va!','¡Ojo, que a {monto} es buena compra! ¿Nadie más?','¡Todavía hay tiempo! {monto} y el caballo se va con {postor}.','¡No lo dejen ir por {monto}! ¿Quién da {siguiente}?','¡Última oportunidad de entrar a la puja! Estamos en {monto}.','¡Se está enfriando la sala en {monto}! ¿Alguien se anima?'],
+ uno:['¡A la una… {monto}! ¿Quién da más?','¡Una vez… por {monto}! ¿Nadie más?','¡A la una, a la una… {monto}! ¿Quién sube?','¡Una vez, señores, en {monto}! ¿Alguien quiere este caballo?','¡Primera llamada! {monto} con {postor}.'],
+ dos:['¡A las dos… {monto}! Último llamado…','¡Dos veces…! Va a caer el martillo.','¡A las dos…! Que nadie diga que no se lo advertí.','¡A las dos, a las dos… {monto}! ¿Seguro que nadie más?','¡Segunda llamada en {monto}! El martillo ya está arriba.','¡Dos veces! Última oportunidad, señores.'],
+ vendido:['¡VENDIDO! ¡{caballo} se va para {postor} por {monto}!','¡Se cerró el trato! ¡VENDIDO! {postor} se lleva el lote {lote} en {monto}!','¡Martillo abajo! ¡VENDIDO a {postor} por {monto}!','¡A la una, a las dos y a las tres! ¡VENDIDO a {postor} en {monto}!','¡Adjudicado! ¡VENDIDO! {caballo} ya tiene nueva cuadra: {postor}, por {monto}.','¡Suena el martillo! ¡VENDIDO por {monto}! Felicidades a {postor}.','¡Trato hecho! ¡VENDIDO a {postor}, {monto}!'],
+ sinVenta:['¡No se alcanzó la reserva en {caballo}! Regresa a la cuadra.','¡Se baja de la subasta el lote {lote}! Sin venta por hoy.','¡Sin venta! La reserva no se cubrió y {caballo} se retira del ruedo.','¡Lo lamento, señores! El lote {lote} no llegó al precio del vendedor.','¡Pasa {caballo}! No hubo quien alcanzara la reserva.']};
+function aucFr(cat,A,x){x=x||{};const w=A.lead==='me'?'usted':A.lead==='casa'?'la casa':A.lead!=null?stName(A.lead):'un postor';
+  return pick(AUC_FR[cat]).replace(/\{lote\}/g,A.hip||'').replace(/\{caballo\}/g,A.h.name).replace(/\{postor\}/g,x.postor||w).replace(/\{monto\}/g,fmt(A.bid)).replace(/\{siguiente\}/g,fmt(aucMinBid(A)));}
 /* ===== martillo: a la una, a las dos, vendido ===== */
 const AUC_TICK=3400;
 function aucTalk(h){const q=[],nm=h.name,F=h.sex==='H'||h.sex==='F',hj=F?'hija':'hijo';
@@ -5131,10 +5217,10 @@ function aucTalk(h){const q=[],nm=h.name,F=h.sex==='H'||h.sex==='F',hj=F?'hija':
   q.push(`🎙 Los expertos lo valoran alrededor de ${fmt(Math.round(val/100)*100)}. ¡Pero aquí manda la sala!`);
   return q;}
 const aucShout=A=>{const val=horseValue(A.h),w=A.lead==='me'?'usted':A.lead==='casa'?'la casa':stName(A.lead);
-  if(A.bid>val*1.25)return pick(['🎙 ¡Estamos por encima del valor estimado! ¡Esto es una guerra de paletas!','🎙 ¡Precio de campeonato por este ejemplar! ¿Quién se atreve a más?']);
-  if((A.rc||0)>=5)return pick(['🎙 ¡La sala está al rojo vivo! ¡Qué pelea por este caballo!','🎙 ¡Se calienta esto, señores, se calienta!']);
-  if(A.lead==='me')return pick(['🎙 ¡Tengo su oferta, caballero! ¿Quién la supera?','🎙 ¡Usted va arriba, pero la sala no se rinde!']);
-  return pick([`🎙 ¡Tengo ${fmt(A.bid)} con ${w}! ¿Quién da más?`,`🎙 ¡${w} lidera la puja! ¿Alguien se anima?`,'🎙 ¡Esa puja suena bien! Sigo escuchando.','🎙 ¡Atrás se mueve la sala! ¿Quién da más?']);};
+  if(A.bid>val*1.25)return pick(['🎙 ¡Estamos por encima del valor estimado! ¡Esto es una guerra de paletas!','🎙 ¡Precio de campeonato por este ejemplar! ¿Quién se atreve a más?','🎙 ¡Ya pasamos el precio de lista! Aquí manda la sala.','🎙 ¡Esto vale oro, señores! La puja va por las nubes.','🎙 ¡Qué barbaridad, ya rebasamos el avalúo! ¿Quién más entra?']);
+  if((A.rc||0)>=5)return pick(['🎙 ¡Qué pelea por este caballo! ¡Se ve la garra en la sala!','🎙 ¡Pujan como en final de clásico, señores!','🎙 ¡Hay hambre de este ejemplar! Nadie quiere soltarlo.','🎙 ¡Esto es una carrera de paletas, y vamos cabeza a cabeza!','🎙 ¡Caballeros, qué nivel de puja! Así da gusto rematar.']);
+  if(A.lead==='me')return pick(['🎙 ¡Tengo su oferta, caballero! ¿Quién la supera?','🎙 ¡Usted va arriba, pero la sala no se rinde!','🎙 ¡Buena puja la suya! A ver si alguien se la responde.','🎙 ¡Usted lleva la delantera! ¿Alguien se anima a quitársela?']);
+  return pick([`🎙 ¡Tengo ${fmt(A.bid)} con ${w}! ¿Quién da más?`,`🎙 ¡${w} lidera la puja! ¿Alguien se anima?`,'🎙 ¡Esa puja suena bien! Sigo escuchando.','🎙 ¡Atrás se mueve la sala! ¿Quién da más?','🎙 ¡Con calma, señores, que el caballo lo vale!','🎙 ¡Así se puja! Aquí se sabe de caballos.','🎙 ¡Buen ojo el de la sala! Ese ejemplar tiene futuro.','🎙 ¡Siguen llegando ofertas! ¿Alguien más quiere probar suerte?']);};
 const AUC_SHOUT=['🎙 ¡Tengo oferta! ¿Quién da más?','🎙 ¡Gracias, caballero! ¿Alguien se anima?','🎙 ¡Esa puja suena bien! Sigo escuchando.','🎙 ¡Atrás se mueve la sala! ¿Quién da más?','🎙 ¡Con calma, señores, que el caballo lo vale!'];
 function aucStop(){if(AUC&&AUC.timer){clearInterval(AUC.timer);AUC.timer=null;}if(AUC&&AUC.nx){clearTimeout(AUC.nx);AUC.nx=null;}}
 function aucPlace(A,amt){A.bid=amt;A.lead='me';A.n=0;A.log.push('🟢 Tú ofreces '+fmt(amt));}
@@ -5149,22 +5235,23 @@ function aucTick(A){
   if(A.done)return;
   let up=aucRivals(A,A.n>0?0.1:0);
   if(up&&A.max&&A.lead!=='me'&&A.max>=aucMinBid(A)&&G.money>=aucMinBid(A)){aucPlace(A,aucMinBid(A));A.log.push('🤖 Tu tope responde');}
-  if(up){A.n=0;if(Math.random()<0.7)A.log.push(aucShout(A));aucSheet();return;}
+  if(up){A.n=0;if(Math.random()<0.75)A.log.push(Math.random()<0.5?'🔨 '+aucFr('puja',A):aucShout(A));aucSheet();return;}
   if(A.n===0&&A.talk&&A.talk.length){A.log.push(A.talk.shift());A.said=1;aucSheet();return;}
-  A.n++;
-  if(A.n===1)A.log.push(A.lead==null?'🔨 ¿Quién abre? ¿Alguien por '+fmt(A.start)+'?':pick(['🔨 ¡A la una… '+fmt(A.bid)+'! ¿Quién da más?','🔨 ¡Una vez… por '+fmt(A.bid)+'! ¿Nadie más?']));
-  else if(A.n===2)A.log.push(pick(['🔨 ¡A las dos…! Última oportunidad.','🔨 ¡Dos veces…! Va a caer el martillo.','🔨 ¡A las dos…! Que nadie diga que no se lo advertí.']));
+  if(A.n===0&&A.lead!=null&&A.lead!=='casa'&&!A.pres&&Math.random()<0.5){A.pres=1;A.log.push('🔨 '+aucFr('presion',A));aucSheet();return;}
+  A.n++;A.pres=0;
+  if(A.n===1)A.log.push(A.lead==null?'🔨 ¿Quién abre? ¿Alguien por '+fmt(A.start)+'?':'🔨 '+aucFr('uno',A));
+  else if(A.n===2)A.log.push('🔨 '+aucFr('dos',A));
   else{ /* a las tres */
     if(A.lead==null){if(!A.sell)A.h.rna=true;return aucEnd(A,'🏷 Sin postores: lote retirado (RNA).');}
     if(A.bid<A.reserve){
       if(!A.casa){let b=A.bid;while(b+aucIncAt(b)<A.reserve)b+=aucIncAt(b);A.casa=true;
         if(b>A.bid||A.lead!=='me'){A.bid=Math.max(A.bid,b);A.lead='casa';A.n=0;A.log.push('🔨 El rematador puja por el vendedor: '+fmt(A.bid)+'. ¿Alguien más?');aucSheet();return;}}
-      if(!A.sell)A.h.rna=true;return aucEnd(A,A.sell?'🏷 No se alcanzó tu reserva de '+fmt(A.reserve)+'. Tu caballo no se vende.':'🏷 No se alcanzó la reserva del vendedor (RNA). El lote no se vende.');}
+      if(!A.sell)A.h.rna=true;return aucEnd(A,'🏷 '+aucFr('sinVenta',A)+(A.sell?' (tu reserva: '+fmt(A.reserve)+')':''));}
     if(A.sell){const w=A.lead,h=A.h;A.net=Math.round(A.bid*0.94);const st=sellTo(h,w);G.stables[w].cash=stCash(G.stables[w])-A.bid;G.money+=A.net;addTx('Remate en vivo',h,A.net,st.name);
       G.horses=G.horses.filter(x=>x.id!==h.id);if(UI.mare===h.id)UI.mare=null;if(UI.sire===h.id)UI.sire=null;
-      return aucEnd(A,'🔨 ¡VENDIDO a '+stName(w)+' por '+fmt(A.bid)+'! Comisión 6%: recibes '+fmt(A.net)+'.');}
+      return aucEnd(A,'🔨 '+aucFr('vendido',A,{postor:stName(w)})+' Comisión 6%: recibes '+fmt(A.net)+'.');}
     if(A.lead==='me'){if(aucTakeMine(A,A.bid))return aucEnd(A,'🔨 ¡VENDIDO! '+A.h.name+' es tuyo por '+fmt(A.bid)+'.');return aucEnd(A,'No pudiste cerrar la compra.');}
-    const w=A.lead;aucWinRival(A);return aucEnd(A,'🔨 ¡VENDIDO a '+stName(w)+' por '+fmt(A.bid)+'!');}
+    const w=A.lead;aucWinRival(A);return aucEnd(A,'🔨 '+aucFr('vendido',A,{postor:stName(w)}));}
   aucSheet();}
 
 let SETUP={c1:SW[0],c2:SW[9],first:false,fresh:false};
@@ -6122,6 +6209,7 @@ setTimeout(()=>{try{if(typeof G!=='undefined'&&G&&G.svPending)toast('Tienes una 
 function clickMain(e){
   const t=e.target.closest('[data-act]');if(!t)return;
   const a=t.dataset.act,id=t.dataset.id,v=t.dataset.v;
+  if(G.mod&&/^(pjsearch|pjenter|pjhost|pjjoin|pjready|pjbet|svhost|svjoin|svbuy|svpay)$/.test(a)){toast('🔒 Partida modificada: el juego en línea está bloqueado');return;}
   switch(a){
     case 'pjcsend':case 'pjcq':case 'svcsend':case 'svcq':chatAct(a,t);break;
     case 'svsel':case 'svhost':case 'svjoin':case 'svleave':case 'svbuy':case 'svshare':case 'svcopy':case 'svpaste':case 'svpay':case 'svcancelp':svAction(a,t);break;
@@ -6141,8 +6229,9 @@ function clickMain(e){
     case 'skip':if(RACE)RACE.skip=true;break;
     case 'tut':tutSheet(v);break;
     case 'partidas':partidasSheet();break;
-    case 'pgplay':pgSwitch(+v);break;
-    case 'pgnew':pgSwitch(+v);break;
+    case 'pgplay':case 'pgnew':{if(LOCKSLOT>=0&&+v!==LOCKSLOT){toast('🔒 Bloqueado: borra primero la partida modificada');break;}pgSwitch(+v);break;}
+    case 'pgdelmod':{if(LOCKSLOT<0)break;openSheet(`<h3>¿Borrar la partida ${LOCKSLOT+1}?</h3><p class="sub">Es la partida modificada. Se pierde para siempre y se desbloquean las demás partidas y el juego en línea.</p><div class="row" style="gap:8px"><button class="btn red" style="flex:1" data-act="pgdelmod2">Sí, borrar</button><button class="btn ghost" style="flex:1" data-act="partidas">Cancelar</button></div>`);break;}
+    case 'pgdelmod2':{if(LOCKSLOT<0)break;try{localStorage.removeItem(pgKey(LOCKSLOT));}catch(e){}location.reload();break;}
     case 'pgdel':{const n=+v;if(n===CURSLOT)break;openSheet(`<h3>¿Borrar la partida ${n+1}?</h3><p class="sub">Se pierde para siempre.</p><div class="row" style="gap:8px"><button class="btn gold" style="flex:1" data-act="pgdel2" data-v="${n}">Sí, borrar</button><button class="btn ghost" style="flex:1" data-act="partidas">Cancelar</button></div>`);break;}
     case 'pgdel2':{const n=+v;if(n!==CURSLOT){try{localStorage.removeItem(pgKey(n));}catch(e){}}partidasSheet();break;}
     case 'expo':expoSheet();break;
@@ -6152,7 +6241,7 @@ function clickMain(e){
     case 'impo':impoSheet();break;
     case 'impok':{const o=parseCode(($('#impc')||{}).value);if(!o){impoSheet('El código no es válido o está incompleto.');break;}
       window.__imp=o;openSheet(`<h3>¿Reemplazar tu partida?</h3><p class="sub">Partida a importar: <b>${esc(o.name||'Cuadra')}</b> · Temporada ${Math.floor((o.week-1)/SEASON_WEEKS)+1} · ${o.horses.length} caballos · ${fmt(o.money)}.<br>Tu partida actual se perderá.</p><button class="btn red" data-act="impgo">Sí, importar</button><button class="btn ghost" data-act="close">Cancelar</button>`);break;}
-    case 'impgo':{if(!window.__imp)break;try{localStorage.setItem(kk(),JSON.stringify(window.__imp));}catch(e){toast('No se pudo guardar');break;}location.reload();break;}
+    case 'impgo':{if(!window.__imp)break;try{localStorage.setItem(kk(),encSave(JSON.stringify(window.__imp)));}catch(e){toast('No se pudo guardar');break;}location.reload();break;}
     case 'tutoff':if(G.tut)G.tut.off=1;save();render();break;
     case 'tutend':try{localStorage.setItem('hdm_tut','1');}catch(e){}closeSheet();break;
     case 'tutgo':{try{localStorage.setItem('hdm_tut','1');}catch(e){}closeSheet();if(v==='lab'){labSheet();}else{UI.tab=v;render();toast('Puedes volver al tutorial desde el menú ⋯');}break;}
@@ -6358,7 +6447,7 @@ document.addEventListener('keydown',e=>{
 /* ============================================================
    ARRANQUE
    ============================================================ */
-G=load();
+G=load();try{sigCheck();}catch(e){}
 if(G&&G.horses&&G.stables){if(!G.tut)G.tut={done:1};G.neg=G.neg||{};ensureLvl();try{buildMap();healFields();}catch(e){}G.earnS=G.earnS||0;G.ranch=G.ranch||'Rancho Los Potreros';G.hall=G.hall||[];G.priceIdx=G.priceIdx||[];G.tx=G.tx||[];G.classics=G.classics||[];G.sireW=G.sireW||{};G.kids=G.kids||{};G.trophies=G.trophies||[];G.crowns=G.crowns||[];[G.horses,G.rivalHorses].forEach(a=>a.forEach(h=>{if(h.aafQ&&!h.fq)h.fq={aaf:h.aafQ};}));G.rstuds=G.rstuds||[];G.horses.forEach(h=>{if(!h.br&&h.damId)h.br='me';});if(!G.staff)G.staff={T:{id:'T0',s:1},J:{id:'J0',s:1},F:{id:'F0',s:1}};while(G.stables.length<RIVALS.length){const si=G.stables.length;G.stables.push(Object.assign({earn:0,wins:0},RIVALS[si]));for(let k=0;k<8;k++)G.rivalHorses.push(mkRival(si));}if(!G.nm2){const old=new Set((G.horses||[]).map(x=>x.name));G.nm2=1;const ctx=nameCtx();
   [G.rivalHorses,G.auction].forEach(a=>(a||[]).forEach(h=>{ctx.u.delete((h.name||'').toLowerCase());}));
   [G.rivalHorses,G.auction].forEach(a=>(a||[]).forEach(h=>{h.name=genName(h.sex,false,ctx);}));}
@@ -6369,6 +6458,7 @@ G.rivalHorses.forEach(h=>{if(!h.damName)h.damName=genName('H',true);});G.rivalHo
       if(typeof swk==='function'&&swk()%3===0&&!G.races.some(r=>r.deb)){const yg=G.rivalHorses.filter(h=>h.age>=8&&h.age<=155&&!h.inj&&!h.sus).sort((a,b)=>a.age-b.age).slice(0,9);G.races.unshift({id:'deb'+G.week,D:220,tier:'clasico',deb:true,name:'Futurity de Debutantes · 220 yd',bias:0,purse:150000,fee:3500,target:60,field:yg.map(h=>h.id),ran:false});}}}catch(e){}
   try{siMigrate();}catch(e){}
   render();if(G.over)setTimeout(overSheet,300);}
+else if(LOADBAD){newGame();render();openSheet('<div style="text-align:center"><div style="font-size:52px">🔒</div><h3>Partida dañada o modificada</h3></div><div class="note">Esta partida fue alterada fuera del juego (o se dañó), así que no se puede abrir. Mientras exista, las demás partidas y el juego en línea quedan bloqueados.</div><button class="btn red" data-act="pgdelmod2">🗑 Borrar esta partida</button>');}
 else{newGame();render();setupSheet({first:true,name:G.name});}
 </script>
 <script>if('serviceWorker' in navigator&&!window.Capacitor&&/^https?:/.test(location.protocol)){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
