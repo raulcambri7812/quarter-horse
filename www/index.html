@@ -1960,7 +1960,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';cl
 function bar(label,v,cls){return `<div class="sb ${cls||''}"><span>${label}</span><i><b style="width:${clamp(v,0,100)}%"></b></i><em>${Math.round(v)}</em></div>`;}
 function statBars(h){return STATS.map(([k,l])=>bar(l,h[k])).join('');}
 function openSheet(html){$('#sheetBody').innerHTML='<div class="grip"></div>'+html;$('#sheet').classList.remove('hidden');}
-function closeSheet(){$('#sheet').classList.add('hidden');}
+function closeSheet(){$('#sheet').classList.add('hidden');if(typeof AUC!=='undefined'&&AUC&&!AUC.sell&&AUC.timer)aucStop();}
 function H(id){return G.horses.find(h=>h.id===id);}
 function status(h){
   if(h.listed)return'<span class="badge r">En subasta</span>';
@@ -2722,7 +2722,7 @@ function rMercado(){
   let h=`<div class="seg"><button class="${UI.mtab==='sub'?'on':''}" data-act="mtab" data-v="sub">🇲🇽 Subasta MX</button><button class="${UI.mtab==='studs'?'on':''}" data-act="mtab" data-v="studs">Sementales</button><button class="${UI.mtab==='cuad'?'on':''}" data-act="mtab" data-v="cuad">Cuadras</button><button class="${UI.mtab==='leg'?'on':''}" data-act="mtab" data-v="leg">🧬 Genética</button><button class="${UI.mtab==='usr'?'on':''}" data-act="mtab" data-v="usr">🤝 Entre usuarios</button></div>`;
   if(UI.mtab==='usr')return h+rEntre();
   if(UI.mtab==='sub'){
-    h+='<div class="note"><b>Subasta Sierra Dorada MX</b> · Subasta semanal: corredores, yeguas de cría, sementales y potros recién nacidos. Cambia cada semana; pagas un 15% sobre el valor de mercado (sementales y potros llevan su propio precio). También puedes subastar tus caballos desde la Cuadra.</div>';
+    h+='<div class="note"><b>Subasta Sierra Dorada MX</b> · Subasta semanal: corredores, yeguas de cría, sementales y potros recién nacidos. Cambia cada semana; pagas un 15% sobre el valor de mercado (sementales y potros llevan su propio precio). 🔨 Cada lote sale a remate en vivo contra las cuadras rivales: el precio sube hasta donde haga falta, la reserva del vendedor es secreta y si no se alcanza queda como RNA. El precio de la ficha es solo una estimación. También puedes subastar tus caballos desde la Cuadra.</div>';
     if(G.auction.some(a=>a.lot==='fut'))h+=`<div class="note" style="background:#fff3cf">🏁 <b>Subasta de potros sin correr</b> (hasta la semana ${FUT.AUCEND}). Quien compre uno lo nomina al <b>${FUT.NAME}</b>: ${FUT.D} yd, bolsa ${fmt(FUT.PURSE)}, semana ${FUT.RACE}, máximo 10 corredores. Para correrlo debe haber ganado al menos una carrera.</div>`;
     const flt=UI.lot||'all';
     if(flt==='usa')h+=`<div class="chips">${[['all','Todos'],['run','Corredores'],['mare','Yeguas de cría'],['stal','Sementales'],['foal','Potros']].map(([k,l])=>`<button class="chip ${(UI.usak||'all')===k?'on':''}" data-act="usak" data-v="${k}">${l}</button>`).join('')}</div>`;
@@ -2730,10 +2730,10 @@ function rMercado(){
     if(G.auction.some(a=>a.lot==='sel'))h+=`<div class="note" style="background:#f3e6ff">⭐ <b>Subasta Selecta</b> (primeras semanas de la temporada): cada cuadra manda a la venta un potro de <b>su mejor yegua</b>, cruzada con el semental que escogió. Son los mejores potros del año.</div>`;
     h+=`<div class="chips">${[['all','Todos'],['usa','🇺🇸 Heritage Place'],...(G.auction.some(a=>a.lot==='sel')?[['sel','⭐ Selecta']]:[]),...(G.auction.some(a=>a.lot==='fut')?[['fut','Futurity']]:[]),['run','Corredores'],['mare','Yeguas'],['stal','Sementales'],['foal','Recién nacidos']].map(([k,l])=>`<button class="chip ${flt===k?'on':''}" data-act="lot" data-v="${k}">${l}</button>`).join('')}</div>`;
     h+=`<div class="chips"><span class="sub" style="align-self:center">Ordenar por precio:</span><button class="chip ${UI.asort==='asc'?'on':''}" data-act="asort" data-v="asc">Menor a mayor ↑</button><button class="chip ${UI.asort==='desc'?'on':''}" data-act="asort" data-v="desc">Mayor a menor ↓</button></div>`;
-    h+=aSort(G.auction.filter(a=>(flt==='all'||a.lot===flt)&&(flt!=='usa'||(UI.usak||'all')==='all'||a.usaK===UI.usak))).map(a=>`<div class="card ph2">${phImg((['foal','fut','sel'].includes(a.lot)||(a.lot==='usa'&&a.usaK==='foal'))?'potro':(a.lot==='stal'||(a.lot==='usa'&&a.usaK==='stal'))?'semental':(a.lot==='mare'||(a.lot==='usa'&&a.usaK==='mare'))?'yegua':'cuadra',a.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[a.coat]}"></span><div class="h">${flg(a)} ${esc(a.name)}</div><span class="sub">${a.sex==='H'?'♀':'♂'}</span><span class="sp"></span><b>${fmt(a.price)}</b></div>
+    h+=aSort(G.auction.filter(a=>(flt==='all'||a.lot===flt)&&(flt!=='usa'||(UI.usak||'all')==='all'||a.usaK===UI.usak))).map(a=>`<div class="card ph2">${phImg((['foal','fut','sel'].includes(a.lot)||(a.lot==='usa'&&a.usaK==='foal'))?'potro':(a.lot==='stal'||(a.lot==='usa'&&a.usaK==='stal'))?'semental':(a.lot==='mare'||(a.lot==='usa'&&a.usaK==='mare'))?'yegua':'cuadra',a.coat)}<div class="row"><span class="dot" style="background:${COAT_HEX[a.coat]}"></span><div class="h">${flg(a)} ${esc(a.name)}</div><span class="sub">${a.sex==='H'?'♀':'♂'}</span><span class="sp"></span><span class="sub">${a.usaK==='share'?'':'Hip '+aucHip(a)+' · est. '}</span><b>${fmt(a.price)}</b></div>
       <div class="row" style="margin:4px 0"><span class="badge ${a.lot==='stal'||a.lot==='mare'||a.lot==='sel'||a.lot==='usa'?'k':(a.lot==='foal'||a.lot==='fut')?'y':'g'}">${a.lot==='usa'?'🇺🇸 Heritage Place · '+({stal:'Semental',mare:'Yegua de cría',share:'Parte de sindicato (25%)',foal:'Potro recién nacido',run:'Corredor'}[a.usaK]||(a.status==='race'?'Corredor':'Caballo')):(LOT_LABEL[a.lot]||'Corredor')}</span></div>
       <div class="sub" style="margin:2px 0 4px">${ageText(a)} · ${idealTxt(a)} · Rating ${Math.round(rating(a))}${a.si?' · '+siTag(a.si):''}${a.status==='retired'?` · ${a.races} carreras, ${a.wins} victorias`:''}<br>${a.usaWin?`<br>🏆 Ganador del <b>${a.usaWin}</b> (EE.UU.)`:''}<br>Consigna: ${esc(a.seller)} · Padres: ${esc(a.sireName)} × ${esc(a.damName)}</div>${statBars(a)}
-      <button class="btn gold" data-act="buy" data-id="${a.id}" ${G.money<a.price?'disabled':''}>Comprar</button></div>`).join('')+'<button class="btn ghost" data-act="history">📈 Historial de precios y ventas</button>'||'<div class="empty">Sin lotes de este tipo esta semana.</div>';
+      ${a.usaK==='share'?`<button class="btn gold" data-act="buy" data-id="${a.id}" ${G.money<a.price?'disabled':''}>Comprar</button>`:`<button class="btn gold" data-act="aucopen" data-id="${a.id}">🔨 Pujar${a.rna?' · RNA':''}</button>`}</div>`).join('')+'<button class="btn ghost" data-act="history">📈 Historial de precios y ventas</button>'||'<div class="empty">Sin lotes de este tipo esta semana.</div>';
     return h;
   }
   if(UI.mtab==='cuad'){
@@ -4535,6 +4535,35 @@ function leagueEvolve(rep,closed){
   const up=G.stables.map((x,i)=>({n:x.name,d:x.dl})).sort((a,b)=>b.d-a.d),dif=Math.round((G.lvlOff-prev)*10)/10;
   rep.news.push(`🧬 Crianza de las cuadras: ${up.slice(0,2).map(o=>o.n).join(' y ')} invirtieron y mejoraron; ${up.slice(-2).map(o=>o.n).join(' y ')} se atrasaron por falta de dinero.`);
 }
+/* ===== Números rojos: remate forzoso y fondo mínimo ===== */
+const MINFUND=15000,FORCE_FEE=0.94;
+function forceSell(h){ /* remate automático sin reserva: sale a lo que pague la sala */
+  const A=aucNew(h,0);A.sell=true;A.bid=A.start-aucIncAt(A.start);A.lead=null;
+  let g=0;while(g++<40&&(aucRivals(A)>0||aucRivals(A,0.25)>0));
+  const val=horseValue(h);let price,buyer=null;
+  if(A.lead!=null){price=A.bid;buyer=A.lead;}else price=Math.round(val*0.55/50)*50; /* nadie puja: la casa de remates lo liquida */
+  price=Math.max(250,price);const net=Math.round(price*FORCE_FEE);
+  if(buyer!=null){sellTo(h,buyer);G.stables[buyer].cash=stCash(G.stables[buyer])-price;}
+  G.money+=net;addTx('Remate forzoso',h,net,buyer!=null?stName(buyer):'Casa de remates');
+  G.horses=G.horses.filter(x=>x.id!==h.id);if(UI.mare===h.id)UI.mare=null;if(UI.sire===h.id)UI.sire=null;
+  return {h,price,net,buyer:buyer!=null?stName(buyer):'Casa de remates'};}
+function brokeCheck(rep){
+  if(G.money>=0||G.over)return;
+  const debt=-G.money,sold=[];
+  rep.news.push(`🚨 Cierras la semana en números rojos (${fmt(G.money)}). Tus caballos pasan a remate forzoso.`);
+  /* se rematan primero los más baratos para conservar a tus estrellas; se detiene al cubrir la deuda y reunir el fondo mínimo */
+  const order=G.horses.filter(h=>!h.syn).slice().sort((a,b)=>horseValue(a)-horseValue(b));
+  for(const h of order){if(G.money>=MINFUND)break;const r=forceSell(h);sold.push(r);rep.news.push(`🔨 Remate forzoso: ${h.name} se va a ${r.buyer} por ${fmt(r.price)} (recibes ${fmt(r.net)})`);}
+  G.brokeLog={w:G.week,debt,sold:sold.map(x=>({n:x.h.name,p:x.price,net:x.net,b:x.buyer}))};
+  if(G.money<MINFUND){G.over={w:G.week,money:G.money,seasons:curSeason(),earn:G.earnS||0,name:G.name};rep.news.push(`💀 No reuniste el fondo mínimo de ${fmt(MINFUND)}: fin del juego.`);}
+  else rep.news.push(`✅ Deuda cubierta. Te quedas con ${fmt(G.money)} y sigues en pie.`);
+}
+function overSheet(){const o=G.over;if(!o)return;const L=(G.brokeLog&&G.brokeLog.sold)||[];
+  openSheet(`<div style="text-align:center"><div style="font-size:56px">💀</div><h3>Fin del juego</h3><div class="sub">${esc(o.name)} se quedó sin fondos en la semana ${o.w}.</div></div>
+   <div class="kv"><span>Saldo final</span><b class="warn">${fmt(o.money)}</b></div><div class="kv"><span>Fondo mínimo para seguir</span><b>${fmt(MINFUND)}</b></div><div class="kv"><span>Temporadas jugadas</span><b>${o.seasons}</b></div><div class="kv"><span>Premios ganados</span><b>${fmt(o.earn)}</b></div>
+   ${L.length?'<div class="sub" style="margin:8px 0">Caballos rematados: '+L.map(x=>esc(x.n)+' ('+fmt(x.p)+')').join(', ')+'</div>':''}
+   <div class="note">Para seguir jugando hacen falta al menos ${fmt(MINFUND)} después de pagar la deuda. Empieza una cuadra nueva y aplica lo aprendido.</div>
+   <button class="btn gold" data-act="newgame">Empezar juego nuevo</button>`);}
 function weekReport(){
   TN.length=0;
   try{for(const h of G.horses){if(h.auto||G.tauto){trainerCare(h);}}}catch(e){}
@@ -4787,6 +4816,7 @@ function weekReport(){
     rep.news.push(`🏆 Esta semana se corre el ${FUT.NAME}: ${FUT.D} yd, bolsa ${fmt(FUT.PURSE)}`);
   }
   try{weekExtras(rep);}catch(e){errReport(e,'eventos');}
+  try{brokeCheck(rep);}catch(e){errReport(e,'quiebra');}
   G.news=[...rep.news.map(n=>'S'+G.week+' · '+n),...G.news].slice(0,12);
   save();
   return rep;
@@ -4836,6 +4866,7 @@ function historySheet(){
   openSheet(s);
 }
 function showReport(rep){
+  if(G.over){overSheet();return;}
   let s=`<h3>Semana ${G.week}</h3><div class="kv"><span>Mantenimiento</span><b class="warn">−${fmt(rep.upkeep)}</b></div>
    <div class="kv"><span>Ingresos por servicios de tus sementales</span><b style="color:#1c5a35">+${fmt(rep.stud)}</b></div>
    <div class="kv"><span>Saldo</span><b class="${G.money<0?'warn':''}">${fmt(G.money)}</b></div>`;
@@ -4850,7 +4881,7 @@ function showReport(rep){
   for(const b of rep.births){const f=b.f;
     s+=`<div class="card wcd" style="margin-top:10px"><div class="h">🐴 ¡Nació ${esc(f.name)}!</div><div class="sub">${f.sex==='H'?'Potra':'Potro'} de ${esc(b.m.name)} y ${esc(f.sireName)} · distancia ideal por descubrir · Rating ${Math.round(rating(f))}</div>${statBars(f)}</div>`;}
   if(rep.news.length)s+='<div class="title" style="color:var(--muted)">Noticias</div>'+rep.news.map(n=>`<div class="kv"><span>${esc(n)}</span></div>`).join('');
-  if(G.money<0)s+='<div class="note" style="margin-top:10px">Estás en números rojos. Vende un caballo o gana carreras para recuperarte.</div>';
+  if(G.money<0)s+='<div class="note" style="margin-top:10px">Estás en números rojos. Si cierras la semana así, tus caballos pasan a remate forzoso y necesitas al menos $15,000 para seguir jugando. Vende un caballo o gana carreras para recuperarte.</div>';
   s+='<button class="btn gold" data-act="close">Seguir</button>';
   openSheet(s);
 }
@@ -5001,6 +5032,124 @@ function suLoop(){cancelAnimationFrame(SU.raf);SU.t0=performance.now();
   SU.raf=requestAnimationFrame(tick);}
 function suMount(){suLoad();if(SU.st===2){suTint();suLoop();}}
 const SU_RAND=[['#c0392b','#ffffff'],['#1b2f8a','#e8c01a'],['#2e9a4f','#ffffff'],['#222222','#e8c01a'],['#7a3cc0','#d85aa0'],['#e8741a','#222222'],['#0f8a8a','#ffffff'],['#ffffff','#2a6ad8']];
+
+/* ===== Remate en vivo (como Keeneland/Fasig-Tipton): sin precio de compra, reserva oculta, RNA, escalones por precio, última llamada y puja máxima ===== */
+/* ===== voz del subastador (speechSynthesis es-MX) ===== */
+let AUCV=true;try{AUCV=localStorage.getItem('hdm_voz')!=='0';}catch(e){}
+const vozNat=()=>{try{const C=window.Capacitor;return C&&C.Plugins&&C.Plugins.TextToSpeech&&(!C.isNativePlatform||C.isNativePlatform())?C.Plugins.TextToSpeech:null;}catch(e){return null;}};
+const vozOk=()=>{try{return !!vozNat()||(typeof speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined');}catch(e){return false;}};
+function vozMoney(t){return t.replace(/\$\s?([\d,]+)/g,(m,d)=>{const n=parseInt(d.replace(/,/g,''),10);if(isNaN(n))return m;
+  if(n>=1000000){const mm=Math.floor(n/1000000),r=Math.round((n%1000000)/1000);return mm+(mm===1?' millón':' millones')+(r?' '+r+' mil':'')+' dólares';}
+  if(n>=1000){const k=Math.floor(n/1000),r=n%1000;return (k===1?'mil':k+' mil')+(r?' '+r:'')+' dólares';}return n+' dólares';});}
+function vozClean(t){return vozMoney(String(t).replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/gu,'').replace(/\s+/g,' ').replace(/Hip (\d+)/g,'número $1').trim());}
+let _vozV=null;function vozVoice(){try{if(_vozV)return _vozV;const L=speechSynthesis.getVoices()||[];_vozV=L.find(v=>/es[-_]MX/i.test(v.lang))||L.find(v=>/^es[-_](US|419)/i.test(v.lang))||L.find(v=>/^es/i.test(v.lang))||null;return _vozV;}catch(e){return null;}}
+function vozStop(){try{const n=vozNat();if(n){n.stop().catch(()=>{});return;}if(vozOk())speechSynthesis.cancel();}catch(e){}}
+function vozSay(t,sold){if(!AUCV||!vozOk())return;try{const c=vozClean(t);if(!c)return;const n=vozNat();if(n){n.stop().catch(()=>{}).then(()=>n.speak({text:c,lang:'es-MX',rate:sold?0.95:1.08,pitch:sold?0.75:0.9,volume:1,category:'ambient'})).catch(()=>{});return;}const u=new SpeechSynthesisUtterance(c);u.lang='es-MX';const v=vozVoice();if(v)u.voice=v;u.rate=sold?0.92:1.08;u.pitch=sold?0.75:0.88;u.volume=1;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
+function vozLines(A){const fresh=A.log.slice(A.spk||0);A.spk=A.log.length;if(!fresh.length)return;
+  const sold=A.done&&/VENDIDO|Vendido/.test(A.done);
+  let txt=fresh.slice(-3).map(x=>String(x).replace(/[.!?¡¿\s]+$/,'')).join('. ')+'.';if(sold)txt=fresh[fresh.length-1].replace(/^[^A-Za-zÁ-ú¡¿]*/,'').replace(/VENDIDO/,'Vendido');
+  vozSay(txt.slice(0,300),sold);}
+let AUC=null;
+function aucHip(a){if(!a.hip){let m=0;G.auction.forEach(x=>{if(x.hip>m)m=x.hip;});G.auction.forEach(x=>{if(!x.hip)x.hip=++m;});}return a.hip||0;}
+const aucIncAt=p=>p<5000?250:p<20000?500:p<60000?1000:p<150000?2500:5000;
+function aucProf(t){return t.amb>0.66?'agresivo':t.amb<0.34?'cauto':t.cri>0.62?'criador':t.pac>0.6?'paciente':'calculador';}
+function aucBidders(h,start){
+  const val=horseValue(h),out=[];
+  G.stables.forEach((st,si)=>{const t=trOf(si),cash=stCash(st);
+    const kw=(h.lot==='stal'||h.usaK==='stal'||h.sex==='M'&&h.status==='retired')?t.cri:(h.lot==='foal'||h.lot==='fut'||h.lot==='sel'||h.lot==='mare'||h.age<8)?(0.4+0.6*t.cri):(0.4+0.6*t.amb);
+    let loyal=false;try{loyal=!!(h.sireName&&h.sireName!=='—'&&(G.rivalHorses||[]).some(x=>x.sid===si&&x.sireName===h.sireName));}catch(e){}
+    if(Math.random()>0.25+0.6*kw+(loyal?0.25:0))return;
+    const max=Math.min(cash*(0.25+0.35*t.amb),val*(0.85+0.45*t.amb)*rnd(0.92,1.2)*(loyal?1.12:1));
+    if(max>=start+aucIncAt(start))out.push({si,max:Math.round(max/50)*50,t,prof:aucProf(t),loyal,sniper:Math.random()<0.15+0.5*(t.pac||0),cap:Math.round(max/50)*50,fever:0,entered:false,quit:false});});
+  return out.sort((a,b)=>b.max-a.max).slice(0,4);
+}
+function aucRivals(A,boost){let raises=0;const order=A.riv.slice().sort(()=>Math.random()-.5);A.rc=A.rc||0;
+  for(const r of order){if(raises>=3)break;if(r.si===A.lead)continue;const inc=aucIncAt(A.bid);
+    if(r.prof==='agresivo'&&A.rc>=4&&r.fever<2&&r.max<r.cap*1.12){r.fever++;r.max=Math.round(r.cap*(1+0.05*r.fever)/50)*50;if(r.fever===1)A.log.push('🎙 ¡'+stName(r.si)+' se encapricha con el lote, no lo piensa soltar!');}
+    if(r.max<A.bid+inc){if(!r.quit&&r.entered){r.quit=true;A.log.push('🎙 '+stName(r.si)+' baja la paleta: se retira de la puja.');}continue;}
+    if(r.sniper&&(A.n||0)<1&&A.lead!=null&&Math.random()<0.8)continue;
+    if(Math.random()>0.55+0.35*r.t.amb+(boost||0)+(r.sniper&&(A.n||0)>=1?0.25:0))continue;
+    const jump=(Math.random()<(r.prof==='agresivo'?0.35:0.12)*(A.lead!=null?1:0.3)&&r.max>=A.bid+2*inc)?2:1;
+    if(!r.entered){r.entered=true;A.log.push(pick(['🎙 ¡Entra '+stName(r.si)+' a la pelea!','🎙 Se anima '+stName(r.si)+'.','🎙 '+stName(r.si)+' levanta la paleta.'])+(r.loyal?' Ya conocen esta sangre.':''));}
+    A.bid+=inc*jump;A.lead=r.si;A.rc++;A.log.push(`🔼 ${stName(r.si)} ${jump>1?'salta a':'sube a'} ${fmt(A.bid)}${jump>1?' — ¡puja fuerte!':''}`);raises++;}
+  return raises;}
+function aucNew(h,reserve){const P=h.price||horseValue(h),start=Math.max(250,Math.round(P*0.3/250)*250);
+  const A={h,start,bid:start-aucIncAt(start),lead:null,reserve:reserve||Math.round(P*rnd(0.7,1.0)*(h.rna?0.92:1)/50)*50,log:[],done:null,hip:aucHip(h),talk:aucTalk(h)};A.riv=aucBidders(h,start);
+  A.log.push(A.riv.length?`🔨 Sale a ${fmt(start)}. Hay ${A.riv.length} postor${A.riv.length>1?'es':''} en la sala.`:`🔨 Sale a ${fmt(start)}. La sala está tibia…`);A.log.unshift(A.talk.shift());A.log.push(A.talk.shift());return A;}
+function aucMinBid(A){return A.bid+aucIncAt(A.bid);}
+function aucSheet(){const A=AUC;if(!A)return;const h=A.h,mine=A.lead==='me',nb=aucMinBid(A);{const e=document.getElementById('amx');if(e&&e.value&&document.activeElement===e)A.mx=e.value;}
+  const who=A.lead==null?'Sin ofertas':mine?'🟢 Vas ganando tú':A.lead==='casa'?'🟠 Puja del vendedor':'🔴 Va ganando '+esc(stName(A.lead));
+  let btns='';
+  if(A.sell&&!A.done)btns=`<div class="sub" style="text-align:center">Tu reserva: <b>${fmt(A.reserve)}</b> · Comisión de la casa 6%</div><button class="btn ghost" data-act="aucpass">Retirar mi caballo del remate</button>`;
+  else if(!A.done){const k=n=>A.bid+aucIncAt(A.bid)*n;
+    btns=`<div class="row" style="gap:6px"><button class="btn gold" style="flex:1" data-act="aucbid" data-v="1" ${G.money>=nb?'':'disabled'}>Subir a ${fmt(nb)}</button><button class="btn gold" style="flex:1" data-act="aucbid" data-v="3" ${G.money>=k(3)?'':'disabled'}>Subir a ${fmt(k(3))}</button></div>
+    <div class="row" style="gap:6px;margin-top:6px"><input type="number" id="amx" inputmode="numeric" step="50" placeholder="Puja máxima" value="${A.mx||Math.min(G.money,Math.round(nb*1.5/50)*50)}" style="flex:1"><button class="btn gold" style="flex:1" data-act="aucmax">🤖 Pujar hasta ese tope</button></div>
+    <button class="btn ghost" data-act="aucpass">${mine?'Retirarme (pierdes tu oferta)':'Retirarme'}</button>`;}
+  else{const sold=/VENDIDO|Vendido/.test(A.done),mn=/tuyo/.test(A.done)||A.sell;btns=`<style>@keyframes aucHit{0%{transform:scale(2.4) rotate(-18deg);opacity:0}55%{transform:scale(.9) rotate(4deg);opacity:1}75%{transform:scale(1.08)}100%{transform:scale(1) rotate(0)}}</style><div style="text-align:center;padding:8px;border-radius:14px;background:${sold?'#0f3a24':'#3b3b3b'};color:#fff7dd">${sold?'<img src="img/vendido.webp" alt="¡VENDIDO!" style="width:100%;border-radius:12px;animation:aucHit .6s ease-out;display:block">':'<div style="font-size:54px;animation:aucHit .55s ease-out">🔨</div><div style="font:900 40px/1.1 Georgia,serif;letter-spacing:2px">SIN VENDER</div>'}<div style="font:700 18px/1.3 Georgia,serif;margin-top:6px">${esc(A.done.replace(/^[^A-Za-zÁ-ú¡¿]*/,''))}</div></div>${A.sell?'<button class="btn gold" data-act="aucexit">Listo</button>':'<div class="row" style="gap:6px"><button class="btn gold" style="flex:1" data-act="aucnext">Siguiente lote ▶</button><button class="btn ghost" style="flex:1" data-act="aucexit">Salir</button></div>'}`;}
+  openSheet(`<i id="aucm"></i><div class="row" style="align-items:center"><div class="sub" style="font-weight:700;flex:1">${A.done?'':(A.n===0?'⏱ Puja abierta':A.n===1?'🔨 ¡A la una!':'🔨🔨 ¡A las dos!')}</div><button class="btn ghost" style="flex:none;width:auto;min-width:0;display:inline-block;padding:4px 12px;white-space:nowrap" data-act="aucvoz" title="Voz del subastador">${AUCV?'🔊 Voz':'🔇 Voz'}</button></div><h3>🔨 Hip ${A.hip||'—'} · ${esc(h.name)}</h3>${statBars(h)}<div class="sub">Valor estimado: ${fmt(h.price||horseValue(h))} · ${A.sell?'<i>tu reserva es secreta para la sala</i>':'<i>el lote tiene precio de reserva (secreto)</i>'}</div>
+   <div class="kv"><span>Oferta actual</span><b>${A.lead==null?'—':fmt(A.bid)}</b></div><div class="kv"><span>${who}</span><span>Siguiente: ${fmt(nb)}</span></div>
+   <div id="aucl" style="margin:8px 0;max-height:22vh;overflow:auto;font:16px/1.35 Georgia,'Times New Roman',serif;color:inherit">${A.log.slice(-12).map(l=>{const e=esc(l);return l.startsWith('🎙')?'<div style="font-style:italic;font-weight:700;font-size:17px;color:#e9b949;margin:3px 0">'+e+'</div>':l.startsWith('🔨')?'<div style="font-weight:700;font-size:17px;margin:3px 0">'+e+'</div>':'<div style="margin:2px 0">'+e+'</div>'}).join('')}</div>${btns}`);{const l=document.getElementById('aucl');if(l)l.scrollTop=l.scrollHeight;}try{vozLines(A);}catch(e){}}
+function aucWinRival(A){const si=A.lead,h=A.h;G.stables[si].cash=stCash(G.stables[si])-A.bid;
+  if(h.lot==='stal'||h.usaK==='stal')addRStud(si,h);else if(!(h.lot==='mare'||h.usaK==='mare'))placeRival(h,si,{});
+  G.auction=G.auction.filter(x=>x!==h);G.news=['S'+G.week+' · 🔨 '+stName(si)+' se llevó a '+h.name+' en el remate por '+fmt(A.bid),...(G.news||[])].slice(0,12);}
+function aucTakeMine(A,price){const a=A.h;
+  if(a.status==='race'&&!a.usaK&&racersN()>=maxRac()){toast('Tu cuadra ya tiene '+maxRac()+' corredores. Vende, dona o retira alguno primero');return false;}
+  misDone('b');addTx('Compra en remate',a,price,a.seller);G.money-=price;a.br=a.br||(a.seller&&!/Consignación/.test(a.seller)?a.seller:'Criadero independiente');
+  delete a.price;delete a.seller;delete a.lot;delete a.rna;G.horses.push(a);G.auction=G.auction.filter(x=>x!==a);save();render();return true;}
+/* ===== martillo: a la una, a las dos, vendido ===== */
+const AUC_TICK=3400;
+function aucTalk(h){const q=[],nm=h.name,F=h.sex==='H'||h.sex==='F',hj=F?'hija':'hijo';
+  const sire=h.sireName&&h.sireName!=='—'?h.sireName:null,dam=h.damName&&h.damName!=='—'?h.damName:null,val=horseValue(h);
+  q.push(sire&&dam?`🎙 "${nm}", ${hj} de ${sire} y de la yegua ${dam}.`:sire?`🎙 "${nm}", ${hj} del reconocido ${sire}.`:`🎙 Señores, les presento a "${nm}", de linaje reservado.`);
+  try{if(sire){const k=topKids(sire,1)[0];if(k)q.push(`🎙 Su padre ${sire} ya ha dado ganadores: ${k.n} lleva ${k.w} victoria${k.w===1?'':'s'} en ${k.r} carreras.`);}}catch(e){}
+  try{if(dam){const k=Object.values((G.dkids&&G.dkids[dam])||{}).sort((a,b)=>(b.gp||0)-(a.gp||0)||b.e-a.e)[0];if(k)q.push(`🎙 Y su madre ${dam} ya produjo a ${k.n}${k.gp?', ganador de clásico':''}. ¡Madre probada!`);}}catch(e){}
+  const rc=h.races||0,w=h.wins||0;
+  if(h.status==='retired')q.push(F?'🎙 Yegua retirada de la pista, lista para ser madre de campeones.':'🎙 Semental retirado de la pista: llega a reforzar su cuadra de cría.');
+  else if(rc===0)q.push(F?'🎙 Una potranca Maiden, lista para reforzar su cuadra.':'🎙 Un potro Maiden, listo para reforzar su cuadra.');
+  else if(w===0)q.push(`🎙 Ha corrido ${rc} vez${rc>1?'ces':''} y aún busca su primera victoria: ¡ese triunfo puede ser de ustedes!`);
+  else q.push(`🎙 Ya conoce la pista: ${rc} carreras, ${w} victoria${w>1?'s':''}${h.earn?' y '+fmt(h.earn)+' en premios':''}. ${w/rc>=0.5?'¡Efectividad de campeón!':'Caballo fogueado y con experiencia.'}`);
+  try{const st=STATS.map(([k,l])=>[l.toLowerCase(),h[k]||0]).sort((a,b)=>b[1]-a[1]);
+    q.push(`🎙 Lo que más brilla: su ${st[0][0]}, con ${st[0][1]} puntos${st[2][1]<45?'. Ojo, '+(st[2][0]==='arranque'?'el ':'la ')+st[2][0]+' es su punto a trabajar':''}.`);}catch(e){}
+  q.push(`🎙 Pelaje ${h.coat||'fino'}, bien conformado y sano. ${pick(['Miren ese movimiento.','Se ve en la pista y se siente en el bolsillo.','Los que saben ya lo tienen marcado en el catálogo.','Un cuarto de milla con ese corazón, señores.'])}`);
+  q.push(`🎙 Los expertos lo valoran alrededor de ${fmt(Math.round(val/100)*100)}. ¡Pero aquí manda la sala!`);
+  return q;}
+const aucShout=A=>{const val=horseValue(A.h),w=A.lead==='me'?'usted':A.lead==='casa'?'la casa':stName(A.lead);
+  if(A.bid>val*1.25)return pick(['🎙 ¡Estamos por encima del valor estimado! ¡Esto es una guerra de paletas!','🎙 ¡Precio de campeonato por este ejemplar! ¿Quién se atreve a más?']);
+  if((A.rc||0)>=5)return pick(['🎙 ¡La sala está al rojo vivo! ¡Qué pelea por este caballo!','🎙 ¡Se calienta esto, señores, se calienta!']);
+  if(A.lead==='me')return pick(['🎙 ¡Tengo su oferta, caballero! ¿Quién la supera?','🎙 ¡Usted va arriba, pero la sala no se rinde!']);
+  return pick([`🎙 ¡Tengo ${fmt(A.bid)} con ${w}! ¿Quién da más?`,`🎙 ¡${w} lidera la puja! ¿Alguien se anima?`,'🎙 ¡Esa puja suena bien! Sigo escuchando.','🎙 ¡Atrás se mueve la sala! ¿Quién da más?']);};
+const AUC_SHOUT=['🎙 ¡Tengo oferta! ¿Quién da más?','🎙 ¡Gracias, caballero! ¿Alguien se anima?','🎙 ¡Esa puja suena bien! Sigo escuchando.','🎙 ¡Atrás se mueve la sala! ¿Quién da más?','🎙 ¡Con calma, señores, que el caballo lo vale!'];
+function aucStop(){vozStop();if(AUC&&AUC.timer){clearInterval(AUC.timer);AUC.timer=null;}if(AUC&&AUC.nx){clearTimeout(AUC.nx);AUC.nx=null;}}
+function aucPlace(A,amt){A.bid=amt;A.lead='me';A.n=0;A.log.push('🟢 Tú ofreces '+fmt(amt));}
+function aucStart(A){aucStop();A.n=0;A.timer=setInterval(()=>aucTick(A),AUC_TICK);}
+function aucEnd(A,msg){aucStop();A.done=msg;A.log.push(msg);save();render();aucSheet();
+  if(!A.sell)A.nx=setTimeout(()=>{if(AUC===A&&document.getElementById('aucm'))aucNext(A);},3800);}
+function aucNext(A){aucStop();const L=G.auction.filter(x=>x.usaK!=='share'&&x.id!==A.h.id);if(!L.length){closeSheet();toast('Fin del remate');AUC=null;return;}
+  const hp=aucHip(A.h),C=G.auction.filter(x=>x.usaK!=='share'&&x.id!==A.h.id).sort((a,b)=>aucHip(a)-aucHip(b));const nx=C.find(x=>x.hip>hp)||C[0];
+  AUC=aucNew(nx);AUC.carry=A.carry;aucStart(AUC);aucSheet();}
+function aucTick(A){
+  if(AUC!==A||!document.getElementById('aucm')){aucStop();return;}
+  if(A.done)return;
+  let up=aucRivals(A,A.n>0?0.1:0);
+  if(up&&A.max&&A.lead!=='me'&&A.max>=aucMinBid(A)&&G.money>=aucMinBid(A)){aucPlace(A,aucMinBid(A));A.log.push('🤖 Tu tope responde');}
+  if(up){A.n=0;if(Math.random()<0.7)A.log.push(aucShout(A));aucSheet();return;}
+  if(A.n===0&&A.talk&&A.talk.length){A.log.push(A.talk.shift());A.said=1;aucSheet();return;}
+  A.n++;
+  if(A.n===1)A.log.push(A.lead==null?'🔨 ¿Quién abre? ¿Alguien por '+fmt(A.start)+'?':pick(['🔨 ¡A la una… '+fmt(A.bid)+'! ¿Quién da más?','🔨 ¡Una vez… por '+fmt(A.bid)+'! ¿Nadie más?']));
+  else if(A.n===2)A.log.push(pick(['🔨 ¡A las dos…! Última oportunidad.','🔨 ¡Dos veces…! Va a caer el martillo.','🔨 ¡A las dos…! Que nadie diga que no se lo advertí.']));
+  else{ /* a las tres */
+    if(A.lead==null){if(!A.sell)A.h.rna=true;return aucEnd(A,'🏷 Sin postores: lote retirado (RNA).');}
+    if(A.bid<A.reserve){
+      if(!A.casa){let b=A.bid;while(b+aucIncAt(b)<A.reserve)b+=aucIncAt(b);A.casa=true;
+        if(b>A.bid||A.lead!=='me'){A.bid=Math.max(A.bid,b);A.lead='casa';A.n=0;A.log.push('🔨 El rematador puja por el vendedor: '+fmt(A.bid)+'. ¿Alguien más?');aucSheet();return;}}
+      if(!A.sell)A.h.rna=true;return aucEnd(A,A.sell?'🏷 No se alcanzó tu reserva de '+fmt(A.reserve)+'. Tu caballo no se vende.':'🏷 No se alcanzó la reserva del vendedor (RNA). El lote no se vende.');}
+    if(A.sell){const w=A.lead,h=A.h;A.net=Math.round(A.bid*0.94);const st=sellTo(h,w);G.stables[w].cash=stCash(G.stables[w])-A.bid;G.money+=A.net;addTx('Remate en vivo',h,A.net,st.name);
+      G.horses=G.horses.filter(x=>x.id!==h.id);if(UI.mare===h.id)UI.mare=null;if(UI.sire===h.id)UI.sire=null;
+      return aucEnd(A,'🔨 ¡VENDIDO a '+stName(w)+' por '+fmt(A.bid)+'! Comisión 6%: recibes '+fmt(A.net)+'.');}
+    if(A.lead==='me'){if(aucTakeMine(A,A.bid))return aucEnd(A,'🔨 ¡VENDIDO! '+A.h.name+' es tuyo por '+fmt(A.bid)+'.');return aucEnd(A,'No pudiste cerrar la compra.');}
+    const w=A.lead;aucWinRival(A);return aucEnd(A,'🔨 ¡VENDIDO a '+stName(w)+' por '+fmt(A.bid)+'!');}
+  aucSheet();}
+
 let SETUP={c1:SW[0],c2:SW[9],first:false,fresh:false};
 function setupSheet(init){
   if(init){SETUP={c1:G.colors.c1,c2:G.colors.c2,first:!!init.first,fresh:!!init.fresh,name:init.name||G.name};}
@@ -5963,7 +6112,7 @@ function clickMain(e){
     case 'tab':UI.tab=v;render();break;
     case 'calcl':misDone('l');openSheet(calClassics());break;
     case 'ranchname':{const n=(($('#ranchn')&&$('#ranchn').value)||'').trim();if(n){G.ranch=n.slice(0,26);save();render();toast('Nombre del rancho guardado');}break;}
-    case 'close':if(t.classList.contains('sheet-bg')&&SETUP.first&&!SETUP.done)break;closeSheet();break;
+    case 'close':UI.rojo=0;if(t.classList.contains('sheet-bg')&&SETUP.first&&!SETUP.done)break;closeSheet();break;
     case 'horse':showHorse(id);break;
     case 'dist':UI.dist=+v;render();break;
     case 'enter':showEntry(id);break;
@@ -6132,7 +6281,7 @@ function clickMain(e){
       else{G.name=n;G.colors={c1:SETUP.c1,c2:SETUP.c2};save();}
       SETUP.first=false;SETUP.done=true;closeSheet();render();toast('Cuadra: '+n);try{if(!localStorage.getItem('hdm_tut'))setTimeout(()=>tutSheet(0),350);}catch(e){}break;}
     case 'newgame':setupSheet({fresh:true,name:'Cuadra Los Aztecas'});break;
-    case 'week':{const ae=autoEntry();if(ae){save();autoRaceSheet(ae);break;}
+    case 'week':{if(G.over){overSheet();break;}if(G.money<0&&!UI.rojo){UI.rojo=1;openSheet(`<h3>🚨 Estás en números rojos</h3><div class="note">Si cierras la semana con saldo negativo (${fmt(G.money)}), tus caballos pasan a <b>remate forzoso</b> hasta cubrir la deuda. Después debes tener al menos <b>${fmt(MINFUND)}</b> o pierdes el juego.</div><button class="btn gold" data-act="week">Entiendo, avanzar la semana</button><button class="btn ghost" data-act="close">Cancelar y vender algo primero</button>`);break;}UI.rojo=0;const ae=autoEntry();if(ae){save();autoRaceSheet(ae);break;}
       misDone('w');const rep=weekReport();render();showReport(rep);break;}
     case 'train':{const h=H(id),k=t.dataset.k;const c=trainCost(h,k);if(G.money<c||h.cond<30)break;if(G.trSus>0){toast('⛔ Tu entrenador está suspendido '+G.trSus+' semanas más');break;}
       const tired=h.cond<45&&Math.random()<0.25;G.money-=c;h.cond-=15;const gain0=Math.max(1,Math.round(1+Math.random()*2*(1-h[k]/105)))+(Math.random()<Math.max(0,staffOf('T').sk-50)/100?1:0);const gr=applyGain(h,k,gain0);const gain=gr.rec+gr.gr;
@@ -6147,13 +6296,32 @@ function clickMain(e){
       openSheet(`<h3>Venta cerrada</h3><div class="card wcd" style=""><div class="h">${esc(h.name)}</div><div class="kv"><span>Comprador</span><b>${silk(st.c1,st.c2)} ${esc(st.name)}</b></div><div class="kv"><span>Precio</span><b>+${fmt(price)}</b></div></div><div class="sub">${h.status==='race'&&h.age>=8?'Ahora corre con los colores de esa cuadra.':'El caballo se fue a su nuevo hogar.'}</div><button class="btn gold" data-act="close">Listo</button>`);break;}
     case 'list':{const h=H(id);if(G.svPending&&G.svPending.hid===id){toast('Tiene una venta entre usuarios pendiente');break;}if(h.syn){toast('Está sindicalizado: no se puede subastar');break;}const v0=horseValue(h);
       const usaOk=rating(h)>=78||(h.tw&&h.tw.gp>0);
-      openSheet(`<h3>Subastar a ${esc(h.name)}</h3><div class="sub">Valor de mercado: <b>${fmt(v0)}</b>. Tú pones el precio: si pides más que su valor es más difícil que alguien lo compre.</div><div class="row" style="margin:8px 0"><input type="number" id="lp" inputmode="numeric" step="50" min="${Math.round(v0*0.5/50)*50}" value="${Math.round(v0*1.1/50)*50}" style="flex:1"></div><div class="sub" id="lpn">Subasta Sierra Dorada MX (comisión 6%): probabilidad de venta ≈ ${Math.round(saleProb(v0*1.1,v0)*100)}%</div><button class="btn gold" data-act="listok" data-id="${id}">Subastar en la Subasta Sierra Dorada MX (México)</button>
+      openSheet(`<h3>Subastar a ${esc(h.name)}</h3><div class="sub">Valor de mercado: <b>${fmt(v0)}</b>. Tú pones el precio: si pides más que su valor es más difícil que alguien lo compre.</div><div class="row" style="margin:8px 0"><input type="number" id="lp" inputmode="numeric" step="50" min="${Math.round(v0*0.5/50)*50}" value="${Math.round(v0*1.1/50)*50}" style="flex:1"></div><div class="sub" id="lpn">Subasta Sierra Dorada MX (comisión 6%): probabilidad de venta ≈ ${Math.round(saleProb(v0*1.1,v0)*100)}%</div><button class="btn gold" data-act="aucsell" data-id="${id}">🔨 Subastar en vivo ahora (reserva = tu precio)</button><button class="btn ghost" data-act="listok" data-id="${id}">Dejarlo en la Subasta Sierra Dorada MX (se resuelve al avanzar la semana)</button>
       <div class="sub" id="lpu" style="margin-top:8px">${usaOk?'Heritage Place USA (comisión 8%): los compradores pagan hasta 35% más; probabilidad ≈ '+Math.round(saleProb(v0*1.1,v0*1.35)*100)+'%':'La Heritage Place USA acepta caballos con rating 78+ o ganadores de Clásicos.'}</div>
       <button class="btn gold" data-act="listok" data-usa="1" data-id="${id}" ${usaOk?'':'disabled'}>🇺🇸 Vender en la Heritage Place USA</button><button class="btn ghost" data-act="close">Cancelar</button>`);
       const inp=$('#lp');if(inp)inp.addEventListener('input',()=>{const a=+inp.value||0;$('#lpn').textContent='Subasta Sierra Dorada MX (comisión 6%): probabilidad de venta ≈ '+Math.round(saleProb(a,v0)*100)+'%';if(usaOk)$('#lpu').textContent='Heritage Place USA (comisión 8%): los compradores pagan hasta 35% más; probabilidad ≈ '+Math.round(saleProb(a,v0*1.35)*100)+'%';});break;}
     case 'listok':{const h=H(id);if(!h||h.syn)break;const v0=horseValue(h);const a=Math.max(Math.round(v0*0.5/50)*50,Math.round((+($('#lp')||{}).value||v0)/50)*50);
       h.ask=a;h.askUSA=t.dataset.usa==='1';h.listed=true;if(UI.mare===id)UI.mare=null;if(UI.sire===id)UI.sire=null;save();render();closeSheet();toast(`${h.name} entra a la ${h.askUSA?'Heritage Place USA':'subasta'} en ${fmt(a)}. Se resuelve al avanzar la semana.`);break;}
     case 'unlist':{const h=H(id);h.listed=false;h.ask=0;h.askUSA=false;save();render();closeSheet();toast('Retirado de la subasta');break;}
+    case 'aucopen':{const a=G.auction.find(x=>x.id===id);if(!a)break;aucStop();AUC=aucNew(a);aucStart(AUC);aucSheet();break;}
+    case 'aucbid':{const A=AUC;if(!A||A.done)break;let amt=A.bid;const n=+v||1;for(let q=0;q<n;q++)amt+=aucIncAt(amt);if(G.money<amt){toast('No te alcanza');break;}aucPlace(A,amt);aucSheet();break;}
+    case 'aucmax':{const A=AUC;if(!A||A.done)break;const mx=Math.min(G.money,+(($('#amx')||{}).value)||0);if(mx<aucMinBid(A)){toast('Tu tope es menor a la siguiente puja');break;}
+      A.max=mx;A.mx=mx;A.log.push('🤖 Tope fijado en '+fmt(mx));if(A.lead!=='me')aucPlace(A,aucMinBid(A));aucSheet();break;}
+    case 'aucvoz':{AUCV=!AUCV;try{localStorage.setItem('hdm_voz',AUCV?'1':'0');}catch(e){}if(!AUCV)vozStop();else if(!vozOk()&&!window._vozW){window._vozW=1;toast('Esta vista no tiene voz; en la app instalada sí suena');}if(AUC){if(AUCV&&AUC.log.length)vozSay(AUC.log[AUC.log.length-1]);aucSheet();}break;}
+    case 'aucnext':{if(AUC)aucNext(AUC);break;}
+    case 'aucexit':{aucStop();AUC=null;closeSheet();break;}
+    case 'aucpass':{const A=AUC;if(!A||A.done)break;aucStop();if(A.sell){A.done='🏷 Retiraste a '+A.h.name+' del remate.';aucSheet();break;}
+      if(A.lead==='me'){A.lead=null;A.bid=Math.max(A.start-aucIncAt(A.start),A.bid-aucIncAt(A.bid));}
+      let g=0;while(g++<30&&aucRivals(A,0.1));
+      if(A.lead!=null&&A.lead!=='casa'&&A.bid>=A.reserve){const w=A.lead;aucWinRival(A);A.done='🔨 Vendido a '+stName(w)+' por '+fmt(A.bid)+'. Te quedaste sin el lote.';}
+      else{A.h.rna=true;A.done='🏷 Lote no vendido (RNA).';}
+      A.nx=setTimeout(()=>{if(AUC===A&&document.getElementById('aucm'))aucNext(A);},3000);
+      save();render();aucSheet();break;}
+    case 'aucsell':{const h=H(id);if(!h||h.syn)break;const v0=horseValue(h),ask=Math.max(Math.round(v0*0.5/50)*50,Math.round((+(($('#lp')||{}).value)||v0)/50)*50);
+      aucStop();const A=aucNew(h,ask);A.sell=true;A.hip=(G.auction.reduce((m,x)=>Math.max(m,x.hip||0),0))+1;A.bid=A.start-aucIncAt(A.start);A.lead=null;A.log.unshift('🎙 Señores, ¡sale a remate un ejemplar de esta casa: "'+h.name+'"!');
+      AUC=A;aucStart(A);aucSheet();break;}
+    case 'aucsellok':{const A=AUC,h=H(id);if(!A||!A.sell||!h||A.lead==null)break;const st=sellTo(h,A.lead);G.stables[A.lead].cash=stCash(G.stables[A.lead])-A.bid;G.money+=A.net;addTx('Remate en vivo',h,A.net,st.name);
+      G.horses=G.horses.filter(x=>x.id!==id);if(UI.mare===id)UI.mare=null;if(UI.sire===id)UI.sire=null;AUC=null;save();render();closeSheet();toast(`${h.name} vendido por ${fmt(A.net)} neto`);break;}
     case 'buy':{const a=G.auction.find(x=>x.id===id);if(!a||G.money<a.price)break;misDone('b');
       if(a.status==='race'&&!a.usaK&&racersN()>=maxRac()){toast('Tu cuadra ya tiene '+maxRac()+' corredores. Vende, dona o retira alguno primero');break;}
       if(a.usaK==='share'){const si=Math.floor(Math.random()*G.stables.length);addRStud(si,a);const x=G.rstuds.filter(q=>q.sid===si&&q.name===a.name)[0];
@@ -6183,7 +6351,7 @@ G.rivalHorses.forEach(h=>{if(!h.damName)h.damName=genName('H',true);});G.rivalHo
     if(old){const keep=G.races.filter(r=>r.fut||r.cc||r.aaf||r.aafq||r.deb||r.tow);G.races=keep.concat(genRaces());
       if(typeof swk==='function'&&swk()%3===0&&!G.races.some(r=>r.deb)){const yg=G.rivalHorses.filter(h=>h.age>=8&&h.age<=155&&!h.inj&&!h.sus).sort((a,b)=>a.age-b.age).slice(0,9);G.races.unshift({id:'deb'+G.week,D:220,tier:'clasico',deb:true,name:'Futurity de Debutantes · 220 yd',bias:0,purse:150000,fee:3500,target:60,field:yg.map(h=>h.id),ran:false});}}}catch(e){}
   try{siMigrate();}catch(e){}
-  render();}
+  render();if(G.over)setTimeout(overSheet,300);}
 else{newGame();render();setupSheet({first:true,name:G.name});}
 </script>
 <script>if('serviceWorker' in navigator&&!window.Capacitor&&/^https?:/.test(location.protocol)){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
