@@ -1992,7 +1992,7 @@ const DRUGS=[
  {id:'ana',name:'Anabólico prohibido',cost:10000,boost:9,det:0.6,cls:'A',fp:0.40,fmin:25000,sus:26,tr:12}];
 function dopePen(dk,purse){const mult=1+(G.dopeN||0);return{fine:Math.round(Math.max(dk.fmin,purse*dk.fp)*mult/50)*50,sus:dk.sus,tr:dk.tr,mult};}
 const eligible=h=>h.status==='race'&&!h.inj&&!h.sus&&h.vetOut!==G.week&&!h.listed&&h.age>=8&&h.cond>=40&&(h.rs||0)<MAXRS;
-const isMare=h=>h.sex==='H'&&h.status==='retired'&&!h.listed&&!h.preg&&h.rest<=0&&h.age>=8;
+const isMare=h=>h.sex==='H'&&h.status==='retired'&&!h.listed&&!h.preg&&!((h.rest||0)>0)&&h.age>=8;
 const snapDist=d=>DISTS.reduce((b,x)=>Math.abs(Math.log(d/x))<Math.abs(Math.log(d/b))?x:b,DISTS[0]);
 const dRound=snapDist;
 const JK={ok:false,cache:{},n:0};
