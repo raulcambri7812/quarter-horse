@@ -90,7 +90,7 @@ nav button.on{color:var(--brand)}
 .hero{position:relative;aspect-ratio:1.8;max-height:280px;border-radius:14px;overflow:hidden;margin-bottom:10px;background:#222;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .hero img{width:100%;height:100%;object-fit:cover;display:block}
 .hero b{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 8px;color:#fff;font:600 19px/1.1 'Oswald',Impact,sans-serif;letter-spacing:.06em;text-transform:uppercase;background:linear-gradient(transparent,rgba(0,0,0,.72))}
-.hero.paper{aspect-ratio:2;max-height:none}
+.hero.paper{aspect-ratio:2;max-height:none}.hero.r125{aspect-ratio:1.25;max-height:none}.hero.sq{aspect-ratio:1;max-height:none}
 .seg{display:flex;background:var(--segbg);border-radius:10px;padding:3px;margin-bottom:10px}
 .seg button{flex:1;border:0;background:transparent;color:var(--segc);padding:8px 4px;border-radius:8px;font:700 13px 'Source Sans 3'}
 .seg button.on{background:var(--gold);color:#1b1305}
@@ -331,25 +331,28 @@ const USI=[
  {k:'ufu',NAME:'Challenger Futurity',D:250,PURSE:1900000,FEE:25000,QNAME:'Futurity México',QPURSE:750000,age:'juv'},
  {k:'ude',NAME:'Challenger Derby',D:350,PURSE:1200000,FEE:20000,QNAME:'Derby México',QPURSE:500000,age:'der'},
  {k:'uma',NAME:'Challenger Campeonato de Mayores',D:440,PURSE:1000000,FEE:15000,QNAME:'Clásico Mexicano de Mayores',QPURSE:400000,age:'may'}];
-const USQW=20,USFW=40,UAGE={juv:h=>h.age<156,der:h=>h.age>=156&&h.age<208,may:h=>h.age>=208};
+const USQW=20,USFW=40,UAGE={juv:h=>h.age>=104&&h.age<156,der:h=>h.age>=156&&h.age<208,may:h=>h.age>=156};
 const USK=k=>USI.find(u=>u.k===k);
 const uqOk=(h,k)=>!!(h.uq&&h.uq[k]===curSeason());
 const uqSet=(h,k)=>{h.uq=h.uq||{};h.uq[k]=curSeason();};
-const rOK=(r,h)=>{if(r.uage&&!UAGE[r.uage](h))return false;if(r.usf&&!uqOk(h,r.uk))return false;if(r.tier==='cond'&&h.wins)return false;if(r.al&&(h.wins>AL_MAX[r.al]||(r.al===1&&!h.wins)||(r.al===4&&h.wins<4)))return false;if(r.gp3&&h.age<156)return false;if(r.gp2&&h.age>=156)return false;if(r.deb&&h.races>0)return false;if(r.tow&&h.clm!==curSeason())return false;return true;};
-const ruleTxt=r=>r.usf?'🇺🇸 Invitacional en el Hipódromo de Texas: solo caballos que ganaron la calificatoria mexicana ('+USK(r.uk).QNAME+') esta temporada.':r.usq?'Calificatoria: el ganador recibe invitación al '+USK(r.uk).NAME+' (🇺🇸 Texas, semana 40).':r.tow?'Clásico Cuento del Viento: solo caballos que corrieron una carrera de Reclamación esta temporada.':r.tier==='cond'?'Maiden: solo caballos sin victorias.':r.al===4?'Allowance Abierto: caballos con 4 victorias o más.':r.al?(r.al===1?'Allowance 1: ganadores de una victoria.':`Allowance ${r.al}: caballos con hasta ${AL_MAX[r.al]} victorias.`):r.deb?'Futurity de debutantes: solo caballos que nunca han corrido (2 años).':r.gp2?'Clásico juvenil: solo caballos de 2 años (menores de 3).':r.gp3?'Clásico: caballos de 3 años y mayores.':'';
+const rAgeOK=(r,h)=>{const nm=String((r&&r.name)||'');if(/Futurity/i.test(nm))return h.age>=104&&h.age<156;if(/Derby/i.test(nm))return h.age>=156&&h.age<208;if(/Maturity|de Mayores/i.test(nm))return h.age>=156;return true;};
+const rOK=(r,h)=>{if(!rAgeOK(r,h))return false;if(r.uage&&!UAGE[r.uage](h))return false;if(r.usf&&!uqOk(h,r.uk))return false;if(r.tier==='cond'&&h.wins)return false;if(r.al&&(h.wins>AL_MAX[r.al]||(r.al===1&&!h.wins)||(r.al===4&&h.wins<4)))return false;if(r.gp3&&h.age<156)return false;if(r.gp2&&h.age>=156)return false;if(r.deb&&h.races>0)return false;if(r.tow&&h.clm!==curSeason())return false;return true;};
+const ageNote=r=>{const nm=String((r&&r.name)||'');return /Futurity/i.test(nm)?' · Solo caballos de 2 años':/Derby/i.test(nm)?' · Solo caballos de 3 años':/Maturity|de Mayores/i.test(nm)?' · Caballos de 3 años y mayores':'';};
+const ruleTxt0=r=>r.usf?'🇺🇸 Invitacional en el Hipódromo de Texas: solo caballos que ganaron la calificatoria mexicana ('+USK(r.uk).QNAME+') esta temporada.':r.usq?'Calificatoria: el ganador recibe invitación al '+USK(r.uk).NAME+' (🇺🇸 Texas, semana 40).':r.tow?'Clásico Cuento del Viento: solo caballos que corrieron una carrera de Reclamación esta temporada.':r.tier==='cond'?'Maiden: solo caballos sin victorias.':r.al===4?'Allowance Abierto: caballos con 4 victorias o más.':r.al?(r.al===1?'Allowance 1: ganadores de una victoria.':`Allowance ${r.al}: caballos con hasta ${AL_MAX[r.al]} victorias.`):r.deb?'Futurity de debutantes: solo caballos que nunca han corrido (2 años).':r.gp2?'Clásico juvenil: solo caballos de 2 años (menores de 3).':r.gp3?'Clásico: caballos de 3 años y mayores.':'';
+const ruleTxt=r=>{const b=ruleTxt0(r),a=ageNote(r);return a?(b?b+a:a.slice(3)):b;};
 const PURSE={110:3050,220:5400,250:6300,330:7600,350:8300,400:9950,440:12300}; // dólares (USD)
 const CLAIM=35000,CLAIM2=15000,clmOf=r=>(r&&r.clm)||CLAIM,CC={D:440,PURSE:550000,FEE:12500,NAME:'Gran Copa Campeón de Campeones'},MAXRS=20,MAXH=15;
 const nStable=()=>G.horses.filter(h=>!h.listed).length+G.horses.filter(h=>h.preg&&!h.listed).length;
 const fullStable=()=>false;
 const FUTS=[
- {k:'dfc',NAME:'Derby Nacional',D:350,PURSE:1800000,FEE:20000,QSTART:7,QEND:13,FINAL:14,QPURSE:60000,QFEE:2500,MAXAGE:155},
+ {k:'dfc',NAME:'Futurity Nacional',D:350,PURSE:1800000,FEE:20000,QSTART:7,QEND:13,FINAL:14,QPURSE:60000,QFEE:2500,MAXAGE:155},
  {k:'rbw',NAME:'Copa Sierra Juvenil',D:400,PURSE:1800000,FEE:20000,QSTART:20,QEND:27,FINAL:28,QPURSE:60000,QFEE:2500,MAXAGE:155},
  {k:'aaf',NAME:'Gran Premio Juvenil',D:440,PURSE:3000000,FEE:30000,QSTART:28,QEND:37,FINAL:38,QPURSE:60000,QFEE:2500,MAXAGE:155}];
 FUTS.forEach(f=>{f.N=f.QEND-f.QSTART+1;});
 const AAF=FUTS[2];const FU=k=>FUTS.find(f=>f.k===k)||AAF;
 const fqOk=(h,k)=>!!(h.fq&&h.fq[k]===curSeason());
 const setFQ=(h,k)=>{h.fq=h.fq||{};h.fq[k]=curSeason();};
-/* Triple Corona (2 años): Derby Nacional, Copa Sierra Juvenil y Gran Premio Juvenil en la misma temporada */
+/* Triple Corona (2 años): Futurity Nacional, Copa Sierra Juvenil y Gran Premio Juvenil en la misma temporada */
 function crownWin(h,k,stable,you){
   const sn=curSeason();if(!h.crown||h.crown.s!==sn)h.crown={s:sn};
   h.crown[k]=true;
@@ -683,10 +686,35 @@ function wxAdj(h){
   return a;
 }
 const wxSlow=()=>1+0.008*wxNow().trk;
-function raceTime(h,D,noise){
+/* Realismo de carrera: forma del día, viaje (tráfico/mala salida), ritmo de la carrera y sorpresas. Devuelve segundos de ajuste por caballo */
+const RLZ={form:0.0042,trip:0.10,pace:0.0042,upset:0.03};
+function raceAdj(hs,D,r,lanes){
+  const B=BASE_T[D]||17,n=hs.length,out=new Array(n).fill(0);
+  if(!n)return out;
+  const st=hs.map(runStyle),nF=st.filter(x=>x==='F').length;
+  /* ritmo: muchos velocistas se pelean el frente y se cansan; uno solo se escapa */
+  const hot=Math.max(0,nF-2),lone=nF===1;
+  const pm=Math.min(1,0.55+D/700);
+  hs.forEach((h,i)=>{
+    let a=0;
+    /* forma del día: se arrastra un poco de una carrera a la siguiente (caballo en racha o bajón) */
+    const fm=Math.max(-2.5,Math.min(2.5,(h.fm||0)*0.45+randn()*0.85));h.fm=fm;a+=fm*RLZ.form*B;
+    /* viaje: encierro, salida abierta, tropiezo */
+    const ln=lanes?lanes[i]:i,edge=(ln===0||ln===n-1)&&n>=6?0.04:0;
+    if(Math.random()<RLZ.trip+edge+(n>=8?0.02:0)){a+=B*(0.004+Math.random()*0.016);if(Math.random()<0.12)a+=B*(0.015+Math.random()*0.02);}
+    /* ritmo */
+    if(st[i]==='F'){a+=B*RLZ.pace*Math.min(3,hot)*pm;if(lone)a-=B*0.006*pm;}
+    else if(st[i]==='C'){a-=B*RLZ.pace*0.8*Math.min(3,hot)*pm;if(lone)a+=B*0.0035*pm;}
+    /* sorpresa: de vez en cuando alguien corre la carrera de su vida (o se desinfla) */
+    const u=Math.random();if(u<RLZ.upset*0.6)a-=B*(0.010+Math.random()*0.012);else if(u<RLZ.upset)a+=B*(0.012+Math.random()*0.015);
+    out[i]=a;
+  });
+  return out;
+}
+function raceTime(h,D,noise,adj){
   const P=peff(h,D);
-  const n=noise===false?0:clamp(randn(),-2,2)*0.014;
-  return BASE_T[D]*(1.055-0.11*P/100)*(1+n)*wxSlow()+reactionOf(h);
+  const n=noise===false?0:clamp(randn(),-2,2)*0.0095;
+  return BASE_T[D]*(1.055-0.11*P/100)*(1+n)*wxSlow()+reactionOf(h)+(adj||0);
 }
 /* El Cuartero: prestigio de sementales por hijos ganadores de Clásicos (temporada actual + 50% de la anterior) */
 function logClassic(r,h,stable,you){
@@ -942,7 +970,7 @@ function sigCheck(){if(!G)return;let signed=false;try{signed=localStorage.getIte
   else if(signed){G.mod=1;}
   if(G.mod){LOCKSLOT=CURSLOT;setTimeout(()=>{try{toast('🔒 Partida modificada: juego en línea y otras partidas bloqueados hasta que la borres');}catch(e){}},1800);}}
 function save(){if(LOADBAD)return;try{mgGuard();}catch(e){}try{progCheck();}catch(e){}try{G._sg=sigOf(G);localStorage.setItem('hdm_signed','1');}catch(e){}try{localStorage.setItem(kk(),encSave(JSON.stringify(G)));}catch(e){try{localStorage.setItem(kk(),JSON.stringify(G));}catch(e2){}}}
-const NAME_MAP=[[/All American(?!s)/g,'All Americas'],[/Dash For Cash/g,'Dash For Gold'],[/Rainbow Futurity/g,'Futurity Sierra Madre'],[/AQHA/g,'ACM'],[/First Down Dash/g,'Prime Round Dash'],[/Kiss My Hocks/g,'Kiss My Spurs'],[/Go Man Go/g,'Go Compa Go'],[/Easy Jet/g,'Easy Volt'],[/Corona Cartel/g,'Corona Escarlata'],[/Beduino/g,'Bedolla'],[/Zevi(?!\w)/g,'Zevro'],[/Power Jam/g,'Power Jade'],[/Three Bars/g,'Three Beacons'],[/Top Deck/g,'Top Pier'],[/Favorite Trick/g,'Favorite Prize'],[/Hennessy/g,'Hensley'],[/Favorite Cartel/g,'Favorite Captain'],[/Apollitical Jess/g,'Neutral Jay'],[/Mr Jess Perry/g,'Mr Jay Ferrin'],[/Flying Cowboy 123/g,'Flying Vaquero 321'],[/Walk Thru Fire/g,'Walk Thru Fire'],[/Dash Ta Fame/g,'Dash Ta Fame'],[/FDD Dynasty/g,'PRD Dynasty'],[/Valiant Hero(?!n)/g,'Valiant Egret'],[/Good Reason SA/g,'Great Reason MX'],[/Rocket Wrangler/g,'Rocket Grappler'],[/Find A Buyer/g,'Find A Buyer'],[/Heritage Place Futurity \(EE\.UU\.\)/g,'Heritage Plains Futurity (EE.UU.)'],[/Heritage Place Futurity/g,'Futurity Sierra Dorada'],[/Consignación Heritage Place/g,'Consignación Sierra Dorada MX'],[/Heritage Place México/g,'Subasta Sierra Dorada MX'],[/Heritage Place USA/g,'Heritage Plains USA'],[/en Heritage Place/g,'en la Subasta Sierra Dorada MX'],[/Heritage Place/g,'Subasta Sierra Dorada MX'],[/Super Selecta USA/g,'Heritage Place USA'],[/Super Selecta \(Estados Unidos\)/g,'Subasta Heritage Place (Estados Unidos)'],[/Super Selecta/g,'Heritage Place'],[/Dash For Gold Futurity/g,'Futurity Relámpago Dorado'],[/Raindrop Futurity/g,'Futurity Sierra Madre'],[/All Americas Futurity/g,'Gran Futurity de las Américas'],[/el All Americas/g,'la Gran Futurity de las Américas'],[/Clásico ACM/g,'Clásico Nacional'],[/Salón de la Fama de la ACM/g,'Salón de la Fama'],[/Keeneland Selecta/g,'Bluegrass Selecta'],[/Lazy E Ranch/g,'Lazy Elm Ranch'],[/Los Alamitos Million Futurity/g,'Heritage Million Futurity'],[/Los Alamitos Sale/g,'Pacific Alamos Sale'],[/Remington Park Sale/g,'Red Plains Park Sale'],[/Ruidoso Select/g,'Sierra Blanca Select'],[/Texas Classic Futurity/g,'Lone Star Classic Futurity'],[/West Texas Futurity/g,'Panhandle Futurity'],[/Oklahoma Futurity/g,'Sooner State Futurity'],[/Ruidoso Derby/g,'Sierra Blanca Derby'],[/Bank of America Challenge/g,'Frontier Bank Challenge'],[/Clásico Sunland/g,'Clásico Sol del Desierto'],[/Clásico Lone Star/g,'Clásico Estrella Solitaria'],[/Clásico Remington/g,'Clásico Parque Rojo'],[/Derby Los Alamitos/g,'Derby Álamos Dorados'],[/Allowance Los Alamitos/g,'Allowance Álamos Dorados'],[/Allowance Remington/g,'Allowance Parque Rojo'],[/Allowance Lone Star/g,'Allowance Estrella Solitaria'],[/Reclamación Sunland/g,'Reclamación Sol del Desierto'],[/José de Jesús Valdivia/g,'Jesús Valderrama'],[/Manuel Zavala(?!eta)/g,'Manuel Zavaleta']];
+const NAME_MAP=[[/Derby Nacional/g,'Futurity Nacional'],[/All American(?!s)/g,'All Americas'],[/Dash For Cash/g,'Dash For Gold'],[/Rainbow Futurity/g,'Futurity Sierra Madre'],[/AQHA/g,'ACM'],[/First Down Dash/g,'Prime Round Dash'],[/Kiss My Hocks/g,'Kiss My Spurs'],[/Go Man Go/g,'Go Compa Go'],[/Easy Jet/g,'Easy Volt'],[/Corona Cartel/g,'Corona Escarlata'],[/Beduino/g,'Bedolla'],[/Zevi(?!\w)/g,'Zevro'],[/Power Jam/g,'Power Jade'],[/Three Bars/g,'Three Beacons'],[/Top Deck/g,'Top Pier'],[/Favorite Trick/g,'Favorite Prize'],[/Hennessy/g,'Hensley'],[/Favorite Cartel/g,'Favorite Captain'],[/Apollitical Jess/g,'Neutral Jay'],[/Mr Jess Perry/g,'Mr Jay Ferrin'],[/Flying Cowboy 123/g,'Flying Vaquero 321'],[/Walk Thru Fire/g,'Walk Thru Fire'],[/Dash Ta Fame/g,'Dash Ta Fame'],[/FDD Dynasty/g,'PRD Dynasty'],[/Valiant Hero(?!n)/g,'Valiant Egret'],[/Good Reason SA/g,'Great Reason MX'],[/Rocket Wrangler/g,'Rocket Grappler'],[/Find A Buyer/g,'Find A Buyer'],[/Heritage Place Futurity \(EE\.UU\.\)/g,'Heritage Plains Futurity (EE.UU.)'],[/Heritage Place Futurity/g,'Futurity Sierra Dorada'],[/Consignación Heritage Place/g,'Consignación Sierra Dorada MX'],[/Heritage Place México/g,'Subasta Sierra Dorada MX'],[/Heritage Place USA/g,'Heritage Plains USA'],[/en Heritage Place/g,'en la Subasta Sierra Dorada MX'],[/Heritage Place/g,'Subasta Sierra Dorada MX'],[/Super Selecta USA/g,'Heritage Place USA'],[/Super Selecta \(Estados Unidos\)/g,'Subasta Heritage Place (Estados Unidos)'],[/Super Selecta/g,'Heritage Place'],[/Dash For Gold Futurity/g,'Futurity Relámpago Dorado'],[/Raindrop Futurity/g,'Futurity Sierra Madre'],[/All Americas Futurity/g,'Gran Futurity de las Américas'],[/el All Americas/g,'la Gran Futurity de las Américas'],[/Clásico ACM/g,'Clásico Nacional'],[/Salón de la Fama de la ACM/g,'Salón de la Fama'],[/Keeneland Selecta/g,'Bluegrass Selecta'],[/Lazy E Ranch/g,'Lazy Elm Ranch'],[/Los Alamitos Million Futurity/g,'Heritage Million Futurity'],[/Los Alamitos Sale/g,'Pacific Alamos Sale'],[/Remington Park Sale/g,'Red Plains Park Sale'],[/Ruidoso Select/g,'Sierra Blanca Select'],[/Texas Classic Futurity/g,'Lone Star Classic Futurity'],[/West Texas Futurity/g,'Panhandle Futurity'],[/Oklahoma Futurity/g,'Sooner State Futurity'],[/Ruidoso Derby/g,'Sierra Blanca Derby'],[/Bank of America Challenge/g,'Frontier Bank Challenge'],[/Clásico Sunland/g,'Clásico Sol del Desierto'],[/Clásico Lone Star/g,'Clásico Estrella Solitaria'],[/Clásico Remington/g,'Clásico Parque Rojo'],[/Derby Los Alamitos/g,'Derby Álamos Dorados'],[/Allowance Los Alamitos/g,'Allowance Álamos Dorados'],[/Allowance Remington/g,'Allowance Parque Rojo'],[/Allowance Lone Star/g,'Allowance Estrella Solitaria'],[/Reclamación Sunland/g,'Reclamación Sol del Desierto'],[/José de Jesús Valdivia/g,'Jesús Valderrama'],[/Manuel Zavala(?!eta)/g,'Manuel Zavaleta']];
 let LOADBAD=false;
 function load(){try{const r=readSlotRaw(CURSLOT);if(!r)return null;if(r.bad){LOADBAD=true;return null;}let s=r.str;for(const [a,b] of NAME_MAP)s=s.replace(a,b);return JSON.parse(s);}catch(e){return null;}}
 function buildMap(){RHM={};for(const h of G.rivalHorses)RHM[h.id]=h;for(const h of (G.guests||[]))RHM[h.id]=h;}
@@ -1004,13 +1032,13 @@ function newGame(name,colors){
 function newGuest(rr){
   const si=Math.floor(Math.random()*G.stables.length);
   const g=Object.assign(mkRival(si),{id:'G'+(G.gid=(G.gid||0)+1),g:1,rs:0});
-  g.age=rr&&rr.gp3?Math.round(rnd(156,320)):rr&&rr.gp2?Math.round(rnd(104,155)):Math.round(rnd(104,300));
+  g.age=rr&&/Futurity/i.test(String(rr.name||''))?Math.round(rnd(104,155)):rr&&/Derby/i.test(String(rr.name||''))?Math.round(rnd(156,207)):rr&&rr.gp3?Math.round(rnd(156,320)):rr&&rr.gp2?Math.round(rnd(104,155)):Math.round(rnd(104,300));
   g.wins=rr&&rr.al===4?Math.round(rnd(4,9)):rr&&rr.al?(rr.al===1?1:Math.round(rnd(rr.al===2?1:2,AL_MAX[rr.al]))):rr&&rr.tier==='cond'?0:Math.round(rnd(0,6));
   g.races=g.wins+Math.round(rnd(1,10));if(rr&&rr.tow){g.clm=curSeason();g.wins=Math.min(g.wins,2);}
   G.guests=G.guests||[];G.guests.push(g);RHM[g.id]=g;return g;
 }
 function pickField(D,target,n,excl,rr){
-  const ok=h=>!excl.includes(h.id)&&!h.inj&&!h.sus&&(h.rs||0)<MAXRS&&!((h.rest||0)>0)&&h.lw!==G.week;
+  const ok=h=>!excl.includes(h.id)&&!h.inj&&!h.sus&&(h.rs||0)<MAXRS&&!((h.rest||0)>0)&&h.lw!==G.week&&h.age>=104&&(!rr||rAgeOK(rr,h));
   let cands=G.rivalHorses.filter(ok).concat((G.guests||[]).filter(ok));
   if(rr&&rr.tow)cands=cands.filter(h=>h.clm===curSeason());
   if(rr&&(rr.gp3||rr.gp2||rr.al||rr.tier==='cond')){const c2=cands.filter(h=>(!rr.gp3||h.age>=156)&&(!rr.gp2||h.age<156)&&(!rr.al||(rr.al===4?h.wins>=4:h.wins<=AL_MAX[rr.al]&&(rr.al!==1||h.wins>=1)))&&(rr.tier!=='cond'||!h.wins));if(c2.length>=n+2)cands=c2;}
@@ -1447,13 +1475,13 @@ function genFutLots(){
 }
 /* Futuritys: solo caballos de 2 años; si faltan, entran invitados de 2 años */
 function fillYoung(list,n,rr){
-  const a=list.filter(h=>h.age<156).slice(0,n);
+  const a=list.filter(h=>h.age>=104&&h.age<156).slice(0,n);
   while(a.length<n)a.push(newGuest(rr));
   return a;
 }
 function futField(){
-  const c=G.rivalHorses.filter(h=>h.fut).sort((a,b)=>((b.wins>0)-(a.wins>0))||rating(b)-rating(a));
-  const rest=G.rivalHorses.filter(h=>!h.fut&&h.age<=130).sort((a,b)=>rating(b)-rating(a));
+  const c=G.rivalHorses.filter(h=>h.fut&&h.age>=104&&h.age<156).sort((a,b)=>((b.wins>0)-(a.wins>0))||rating(b)-rating(a));
+  const rest=G.rivalHorses.filter(h=>!h.fut&&h.age>=104&&h.age<156).sort((a,b)=>rating(b)-rating(a));
   return c.concat(rest).slice(0,9).map(h=>h.id);
 }
 function snapPrices(){
@@ -2031,8 +2059,8 @@ const fmtT=t=>t.toFixed(2)+' s';
 /* ============================================================
    RENDER
    ============================================================ */
-const HERO={cuadra:['cuadra','Mi cuadra'],carreras:['carreras','Carreras'],crianza:['crianza','Crianza y genética'],mercado:['mercado','Mercado'],pista:['pista',''],parejeras:['parejeras','Parejeras']};
-function heroHTML(k){const x=HERO[k];if(!x)return'';return `<div class="hero${k==='pista'?' paper':''}"><img src="img/${x[0]}.webp" alt="" decoding="async" onerror="this.parentNode.style.display='none'">${x[1]?`<b>${x[1]}</b>`:''}</div>`;}
+const HERO={cuadra:['cuadra','Mi cuadra'],carreras:['carreras','Carreras'],crianza:['crianza','Crianza y genética'],mercado:['mercado','Mercado'],pista:['pista',''],parejeras:['parejeras','']};
+function heroHTML(k){const x=HERO[k];if(!x)return'';return `<div class="hero${k==='pista'?' paper':k==='cuadra'?' r125':k==='parejeras'?' sq':''}"><img src="img/${x[0]}.webp" alt="" decoding="async" onerror="this.parentNode.style.display='none'">${x[1]?`<b>${x[1]}</b>`:''}</div>`;}
 /* ---- blindaje: si algo falla, el juego no se congela y muestra la causa ---- */
 function errReport(e,where){
   try{window.__err={msg:String(e&&e.message||e),stack:String(e&&e.stack||'').split('\n').slice(0,6).join('\n'),where:where,tab:UI&&UI.tab,week:G&&G.week};
@@ -2692,7 +2720,7 @@ function calClassics(){
     h+=`<div class="row" style="gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #e3d9bf;${past?'opacity:.55':''}"><div style="min-width:46px;font:700 15px 'Oswald',sans-serif;color:#3b4a2f">${e.to?'S'+e.w+'–'+e.to:'S'+e.w}</div><div style="flex:1"><div style="font-weight:600;font-size:14px">${esc(e.n)}</div><div class="sub">${e.D} yd · bolsa ${fmt(e.p)}${win?` · 🏆 ${esc(win.horse)} (${esc(win.stable)})`:''}</div></div><span class="badge" style="background:${gc(e.g)};color:#fff">${gt(e.g)}</span>${now?'<span class="badge y">AHORA</span>':past?'<span class="sub">✔</span>':''}</div>`;
   }}
   h+=GH('CATEGORÍAS')+'<div class="sub"><b>G1</b> Máxima élite · <b>G2</b> Alto nivel · <b>G3</b> Gran nivel · <b>Cal.</b> calificatoria</div>';
-  h+='<div class="sub" style="margin-top:8px">🔨 Subasta Selecta: semanas 1–5 · Subasta de potros Futurity: semanas 20–23. 👑 Triple Corona: gana el Derby Nacional, la Copa Sierra Juvenil y el Gran Premio Juvenil con un potro de 2 años ($5 millones).</div>';
+  h+='<div class="sub" style="margin-top:8px">🔨 Subasta Selecta: semanas 1–5 · Subasta de potros Futurity: semanas 20–23. 👑 Triple Corona: gana el Futurity Nacional, la Copa Sierra Juvenil y el Gran Premio Juvenil con un potro de 2 años ($5 millones).</div>';
   return h;
 }
 function rCarreras(){
@@ -2702,7 +2730,7 @@ function rCarreras(){
   FUTS.forEach(F=>{const ar=G.races.find(x=>x.aaf&&x.fk===F.k),aq=G.races.find(x=>x.aafq&&x.fk===F.k);const qm=G.horses.filter(x=>fqOk(x,F.k));
    if(ar)h+=`<div class="note" style="background:#ffe0d0">👑 <b>Final del ${F.NAME}</b> esta semana: ${F.D} yd, bolsa ${fmt(F.PURSE)}. Tus clasificados: ${qm.map(x=>esc(x.name)).join(', ')||'ninguno'}.</div>`;
    else if(aq)h+=`<div class="note" style="background:#ffe0d0">👑 <b>${aq.name.split(' · ')[1]}</b> del ${F.NAME}: gana para clasificar a la final (semana ${F.FINAL}, bolsa ${fmt(F.PURSE)}). Solo caballos de 2 años. Tus clasificados: ${qm.map(x=>esc(x.name)).join(', ')||'ninguno'}.</div>`;});
-  h+='<div class="sub" style="margin-bottom:6px">👑 Triple Corona: gana en la misma temporada, con un potro de 2 años, el Derby Nacional (350 yd), la Copa Sierra Juvenil (400 yd) y el Gran Premio Juvenil (440 yd). Bono: $5 millones.</div><button class="btn ghost" data-act="calcl" style="margin-bottom:8px">📅 Calendario de clásicos de la temporada</button>';
+  h+='<div class="sub" style="margin-bottom:6px">👑 Triple Corona: gana en la misma temporada, con un potro de 2 años, el Futurity Nacional (350 yd), la Copa Sierra Juvenil (400 yd) y el Gran Premio Juvenil (440 yd). Bono: $5 millones.</div><button class="btn ghost" data-act="calcl" style="margin-bottom:8px">📅 Calendario de clásicos de la temporada</button>';
   const fr=G.races.find(x=>x.fut);const el=G.horses.filter(x=>x.fut);
     h+=fr?`<div class="note" style="background:#fff3cf">🏆 <b>${FUT.NAME}</b> esta semana (350 yd). Tus elegibles: ${G.horses.filter(x=>x.fut&&x.wins>0).map(x=>esc(x.name)).join(', ')||'ninguno'}.</div>`:(el.length?`<div class="note" style="background:#fff3cf">🏁 Nominados al ${FUT.NAME} (semana ${FUT.RACE}): ${el.map(x=>esc(x.name)+(x.wins?' ✅':' (gana una carrera para clasificar)')).join(', ')}</div>`:'');}
   h+=`<div class="chips">${DISTS.map(d=>`<button class="chip ${d===UI.dist?'on':''}" data-act="dist" data-v="${d}">${d} yd</button>`).join('')}</div>`;
@@ -3326,10 +3354,11 @@ if(auto)hsR.forEach(x=>{const mm=pre&&pre.meds?(pre.meds[x.id]?MEDS.find(z=>z.id
    let oi=0;free.forEach(i=>{slots[i]=others[oi++];});
    ents.splice(0,ents.length,...slots);UI.post=null;}
   ents.forEach(e=>{if(e.you){e.jk=jkById(rides[e.h.id]);e.h._jk=e.jk;}});
+  const ADJ=raceAdj(ents.map(e=>e.h),r.D,r,ents.map((e,i)=>i));
   ents.forEach((e,i)=>{
     const st=stableOf(e.h);
     e.lane=i;e.c1=st.c1;e.c2=st.c2;e.stable=st.name;e.td=!!(e.you&&e.h.tdope);
-    e.T=raceTime(e.h,r.D)+(r.bias||0)*(i-(ents.length-1)/2)/(ents.length-1)*0.06;e.react=reactionOf(e.h);
+    e.T=raceTime(e.h,r.D,undefined,ADJ[i])+(r.bias||0)*(i-(ents.length-1)/2)/(ents.length-1)*0.06;e.react=reactionOf(e.h);
     e.g=clamp(1-0.18*(e.h.start-50)/50-0.18*T(r.D)*(50-e.h.stamina)/50,0.75,1.25);
     e.phase=Math.random()*6;
     e.g=clamp(e.g*(1+({F:-0.03,S:0,C:0.03})[runStyle(e.h)]+(e.you&&e.jk?({F:-0.015,S:0,C:0.015})[jkStyle(e.jk)]:0)),0.75,1.25);
@@ -3679,7 +3708,7 @@ function drawRace(tau){
   if(RACE.rp){c.save();c.fillStyle='rgba(180,20,20,.85)';c.fillRect(10,50,150,26);c.fillStyle='#fff';c.font='bold 14px system-ui,sans-serif';c.textAlign='center';c.fillText('🔁 REPETICIÓN',85,68);c.restore();}
   if((RACE.slow||1)<.9){c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=6;c.strokeRect(3,3,W-6,H-6);}
   if(RACE.flash>0){c.fillStyle='rgba(255,255,255,'+RACE.flash+')';c.fillRect(0,0,W,H);RACE.flash=Math.max(0,RACE.flash-0.03);}
-  const ranks=RACE.ents.map(e=>({e,p:posOf(e,tau,D)})).sort((a,b)=>b.p-a.p||a.e.T-b.e.T);
+  const ranks=RACE.ents.map(e=>({e,p:posOf(e,tau,D)})).sort((a,b)=>b.p-a.p||a.e.lane-b.e.lane);
   $('#rLive').innerHTML=ranks.map((o,i)=>`<div><b>${i+1}</b><span class="pn" style="background:${POST[o.e.lane].bg};color:${POST[o.e.lane].fg}">${o.e.lane+1}</span>${silk(o.e.c1,o.e.c2)}${o.e.you?'<b style="color:#fff">'+esc(o.e.h.name)+'</b>':esc(o.e.h.name)}</div>`).join('');
 }
 function drawRaceLegacy(tau){
@@ -3754,7 +3783,7 @@ function drawRaceLegacy(tau){
       ctx.fillStyle=e.you?'#ffe27a':'#fff';ctx.fillText(txt,fx-6,y);
     }
   }
-  const ranks=RACE.ents.map(e=>({e,p:posOf(e,tau,D)})).sort((a,b)=>b.p-a.p||a.e.T-b.e.T);
+  const ranks=RACE.ents.map(e=>({e,p:posOf(e,tau,D)})).sort((a,b)=>b.p-a.p||a.e.lane-b.e.lane);
   $('#rLive').innerHTML=ranks.map((o,i)=>`<div><b>${i+1}</b><span class="pn" style="background:${POST[o.e.lane].bg};color:${POST[o.e.lane].fg}">${o.e.lane+1}</span>${silk(o.e.c1,o.e.c2)}${o.e.you?'<b style="color:#fff">'+esc(o.e.h.name)+'</b>':esc(o.e.h.name)}</div>`).join('');
 }
 /* ===== Caballo y jinete (render realista en canvas) ===== */
@@ -4231,7 +4260,7 @@ function narrate(el,tau,COUNT,leadT,D){
   const nm=e=>e.h.name;
   const mine=ents.find(e=>e.you);
   if(el<COUNT){if(!S.gate){S.gate=1;narSay(n>2?`Los ${n} caballos ya están en la puerta de salida…`:'Los dos caballos ya están en la puerta…');}return;}
-  const rk=ents.map(e=>({e,p:posOf(e,tau,D)})).sort((a,b)=>b.p-a.p||a.e.T-b.e.T);
+  const rk=ents.map(e=>({e,p:posOf(e,tau,D)})).sort((a,b)=>b.p-a.p||a.e.lane-b.e.lane);
   const prog=rk[0].p/D;
   if(!S.go){S.go=1;
     const best=[...ents].sort((a,b)=>a.react-b.react)[0],worst=[...ents].sort((a,b)=>b.react-a.react)[0];
@@ -4710,12 +4739,13 @@ function weekReport(){
     const ids=(r.fut||r.cc||r.aaf||r.aafq||r.deb||r.tow)?[...r.field]:[...r.field,...pickField(r.D,r.target,1,r.field,r)];
     ids.forEach(id=>{const x=RH(id);if(x&&!x.sus&&!x.inj&&!x.g&&dopeN<1&&Math.random()<dopeLvl(G.stables[x.sid])*(rating(x)<62?1.6:1)){dopeN++;const dr=pick(DRUGS);x.dopeBoost=dr.boost;x._dk=dr;}});
     const spec=!!(r.fut||r.cc||r.aaf||r.aafq||r.deb||r.tow);
-    let res=ids.filter(id=>RH(id)&&(RH(id).rs||0)<MAXRS&&(spec||(!((RH(id).rest||0)>0)&&RH(id).lw!==G.week))).map(id=>({h:RH(id),T:raceTime(RH(id),r.D)})).sort((a,b)=>a.T-b.T);
+    const hsx=ids.filter(id=>RH(id)&&(RH(id).rs||0)<MAXRS&&(spec||(!((RH(id).rest||0)>0)&&RH(id).lw!==G.week))).map(id=>RH(id)),adjx=raceAdj(hsx,r.D,r);
+    let res=hsx.map((h,k)=>({h,T:raceTime(h,r.D,undefined,adjx[k])})).sort((a,b)=>a.T-b.T);
     res.forEach((o,i)=>{const x=o.h;if(!x._dk)return;const dk=x._dk;x._dk=null;x.dopeBoost=0;
       if((i===0||Math.random()<0.3)&&Math.random()<dk.det){o.caught=true;x.sus=dk.sus;const st=G.stables[x.sid];st.cool=26;const fn=Math.round(Math.max(dk.fmin,r.purse*dk.fp)/50)*50;st.earnS=(st.earnS||0)-fn;st.earn=(st.earn||0)-fn;
         rep.news.push(`🚫 Antidopaje: ${x.name} (${st.name}) dio positivo por ${dk.name.toLowerCase()} (clase ${dk.cls}). Descalificado, multa de ${fmt(fn)} y ${dk.sus} semanas de suspensión`);}});
     res=res.filter(o=>!o.caught);
-    if(res.length<6){pickField(r.D,r.target,6-res.length,res.map(o=>o.h.id),r).forEach(id=>{const x=RH(id);if(x)res.push({h:x,T:raceTime(x,r.D)});});res.sort((a,b)=>a.T-b.T);}
+    if(res.length<6){pickField(r.D,r.target,6-res.length,res.map(o=>o.h.id),r).forEach(id=>{const x=RH(id);if(x)res.push({h:x,T:raceTime(x,r.D,undefined,raceAdj([x],r.D,r)[0])});});res.sort((a,b)=>a.T-b.T);}
     if(!res.length)continue;
     if(r.tier==='gp')siLog(r.D,res[0].T);
     res.forEach((o,i)=>{
@@ -4892,13 +4922,13 @@ function weekReport(){
   G.races=genRaces();G.auction=genAuction().concat(extra,prevFut,genUSALots());snapPrices();
   {const inF=new Set();G.races.forEach(r=>r.field.forEach(id=>inF.add(id)));G.guests=(G.guests||[]).filter(g=>(g.rs||0)<MAXRS||inF.has(g.id));}
   if(swk()%3===0){
-    const yg=G.rivalHorses.filter(h=>h.age>=8&&h.age<=155&&!h.inj&&!h.sus).sort((a,b)=>a.age-b.age).slice(0,9);
+    const yg=G.rivalHorses.filter(h=>h.age>=104&&h.age<=155&&!h.inj&&!h.sus).sort((a,b)=>a.age-b.age).slice(0,9);
     G.races.unshift({id:'deb'+G.week,D:220,tier:'clasico',deb:true,name:'Futurity de Debutantes · 220 yd',bias:pick([-1,0,1]),purse:150000,fee:3500,target:60,field:yg.map(h=>h.id),ran:false});
   }
   FUTS.forEach(F=>{
     if(swk()>=F.QSTART&&swk()<=F.QEND){
       const n=swk()-F.QSTART+1;
-      const ok=h=>h.age<=F.MAXAGE&&h.age>=8&&!fqOk(h,F.k)&&!h.inj&&!h.sus;
+      const ok=h=>h.age<=F.MAXAGE&&h.age>=104&&!fqOk(h,F.k)&&!h.inj&&!h.sus;
       const POOL=G.rivalHorses.concat(G.guests||[]);const young=POOL.filter(ok).map(h=>({h,k:rating(h)+rnd(-6,6)})).sort((a,b)=>b.k-a.k).map(x=>x.h);
       const more=POOL.filter(h=>!ok(h)&&!h.inj&&!h.sus&&(h.rs||0)<MAXRS).sort((a,b)=>rating(b)-rating(a));
       const rc0={gp2:true,tier:'gp'};
@@ -4907,7 +4937,7 @@ function weekReport(){
     }
     if(swk()===F.FINAL){
       const POOL2=G.rivalHorses.concat(G.guests||[]);const q=POOL2.filter(h=>fqOk(h,F.k)&&!h.inj&&!h.sus&&(h.rs||0)<MAXRS).sort((a,b)=>rating(b)-rating(a));
-      const rest=POOL2.filter(h=>!fqOk(h,F.k)&&h.age<=F.MAXAGE&&!h.inj&&!h.sus&&(h.rs||0)<MAXRS).sort((a,b)=>rating(b)-rating(a));
+      const rest=POOL2.filter(h=>!fqOk(h,F.k)&&h.age>=104&&h.age<=F.MAXAGE&&!h.inj&&!h.sus&&(h.rs||0)<MAXRS).sort((a,b)=>rating(b)-rating(a));
       G.races.unshift({id:(F.k==='aaf'?'aaf':'f'+F.k)+G.week,D:F.D,tier:'gp',aaf:true,fk:F.k,name:F.NAME+' · '+F.D+' yd',bias:pick([-1,0,1]),purse:F.PURSE,fee:F.FEE,target:75,field:fillYoung(q.concat(rest),Math.max(6,Math.min(9,q.length)),{gp2:true,tier:'gp'}).map(h=>h.id),ran:false});
       rep.news.push(`👑 Esta semana se corre la final del ${F.NAME}: ${F.D} yd, bolsa de ${fmt(F.PURSE)}`);
     }
@@ -5054,7 +5084,7 @@ Consanguinidad de Wright
   <button class="btn gold" data-act="close">Cerrar</button>`);
 }
 const TUT=[
- {i:'🏁',t:'Tu meta',b:'Eres dueño de una cuadra en el <b>Hipódromo Sierra Dorada</b>. Compra, cría y corre caballos de cuarto de milla, gana clásicos y logra la <b>Triple Corona</b> (Derby Nacional, Copa Sierra Juvenil y Gran Premio Juvenil, para potros de 2 años). El tiempo avanza por semanas con el botón <b>Sem ▶</b>; 40 semanas son una temporada.'},
+ {i:'🏁',t:'Tu meta',b:'Eres dueño de una cuadra en el <b>Hipódromo Sierra Dorada</b>. Compra, cría y corre caballos de cuarto de milla, gana clásicos y logra la <b>Triple Corona</b> (Futurity Nacional, Copa Sierra Juvenil y Gran Premio Juvenil, para potros de 2 años). El tiempo avanza por semanas con el botón <b>Sem ▶</b>; 40 semanas son una temporada.'},
  {i:'🐎',t:'Tu cuadra',b:'Aquí ves a tus corredores (máximo <b>20</b>; los sementales y yeguas del rancho no cuentan). Cada caballo cuesta mantenimiento semanal. Toca uno para entrenarlo, curarlo, subastarlo o retirarlo.',go:'cuadra',gl:'Ir a Cuadra'},
  {i:'🔨',t:'Mercado',b:'En <b>Subasta Sierra Dorada MX</b> hay subasta cada semana. Para empezar compra un corredor con rating 55 o más que no sea muy caro: te debe alcanzar para las inscripciones. Los caballos que ves aquí tienen dueño y precio puestos por su cuadra.',go:'mercado',gl:'Ir al Mercado'},
  {i:'🏇',t:'Carreras',b:'Elige la distancia (110 a 440 yd) y la carrera: <b>Maiden</b> (sin victorias), <b>Reclamación</b> (otra cuadra puede reclamarte al caballo), <b>Allowance</b> y <b>Clásico</b>. Cada caballo corre máximo 20 carreras por temporada y se cansa: vigila su condición. Solo si calificas a un clásico o final puedes inscribir <b>2 caballos</b> en la misma carrera.',go:'carreras',gl:'Ir a Carreras'},
