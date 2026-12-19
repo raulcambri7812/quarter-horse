@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quarter Horse Simulator · Hipódromo Sierra Dorada</title>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('hdm_theme')||'dia';}catch(e){}</script>
+<script>try{document.documentElement.dataset.theme='noche';localStorage.setItem('hdm_theme','noche');}catch(e){document.documentElement.dataset.theme='noche';}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#4f7a5a">
 <meta name="mobile-web-app-capable" content="yes">
@@ -43,12 +43,34 @@ header .brand span{color:var(--hdl);font-size:10px;letter-spacing:.1em;text-tran
 .neg{color:#ff8d80!important}
 .hbtn{flex:none;background:var(--gold);color:#1b1305;border:0;border-radius:10px;padding:9px 10px;font:700 13px 'Oswald';letter-spacing:.04em}
 .ibtn{flex:none;background:transparent;border:1px solid var(--chipb);color:var(--hdl);border-radius:10px;width:28px;height:36px;font-size:18px}
+/* ===== barra superior oscura y dorada (todos los temas) ===== */
+header{background:linear-gradient(#2b2f35,#161a1f);border-bottom:2px solid #c9a24b;box-shadow:0 3px 12px rgba(0,0,0,.4),inset 0 -1px 0 rgba(255,228,150,.35);gap:6px;padding-left:8px;padding-right:8px}
+header .brand b{font-size:14px;line-height:1.12;letter-spacing:.01em;-webkit-line-clamp:3}
+@media (max-width:420px){.money .mrow{font-size:14px}.money .mrow i{display:none}.money{padding:4px 6px 3px}#hJersey{width:40px;height:40px}#hJersey img{width:36px;height:36px}#hJersey svg{width:30px;height:30px}.hbtn{padding:8px 8px;font-size:12px}}
+@media (max-width:360px){header .brand b{font-size:12.5px}.hbtn{font-size:11px;padding:8px 6px}}
+header .brand b{color:#ecd28c;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+header .brand span{color:#b7ae96;opacity:1}
+#hJersey{border-radius:50%;background:radial-gradient(circle at 50% 38%,#7a5a33,#2a1e11);border:2px solid #e3bb52;box-shadow:0 0 0 2px #3b3322,0 0 10px rgba(232,191,85,.4)}
+#hJersey img{border:0;background:none;width:40px;height:40px}
+#hJersey svg{width:34px;height:34px}
+.money{color:#f4de9d;text-align:center;background:linear-gradient(#1c2025,#0f1215);border:1px solid #b99440;border-radius:12px;padding:4px 9px 3px;box-shadow:inset 0 0 8px rgba(0,0,0,.6),0 0 0 1px #2a2d33}
+.money .mrow{justify-content:center}
+.money .mrow i{color:#cdb77a}
+.money .wbar{background:rgba(255,255,255,.12);margin:3px 0 2px}
+.money .wbar u{background:linear-gradient(90deg,#d8902a,#ffd978)}
+.money small{color:#cfc6aa}
+.money em{background:#14181c}
+.hbtn{background:linear-gradient(#f8dd7e,#dcae3f 55%,#b78620);color:#2a1d05;border:1px solid #fff0b0;border-radius:9px;padding:9px 11px;box-shadow:0 0 12px rgba(232,191,85,.4),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(120,80,10,.35);text-shadow:0 1px 0 rgba(255,255,255,.4)}
+.ibtn{background:linear-gradient(#f2cf6a,#c4922d);color:#2a1d05;border:1px solid #fff0b0;border-radius:9px;width:28px;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 8px rgba(232,191,85,.25);font-weight:700}
 main{flex:1;overflow-y:auto;padding:12px 12px 16px;-webkit-overflow-scrolling:touch}
-nav{display:flex;background:var(--hd);border-top:1px solid var(--chipb);padding-bottom:var(--sab)}
-nav button{flex:1;background:none;border:0;color:var(--navc);padding:8px 0 7px;font:600 11px 'Source Sans 3';display:flex;flex-direction:column;align-items:center;gap:2px}
-nav button span{font-size:21px;line-height:1}
-@media (max-width:520px){nav button{font-size:10px;letter-spacing:-.2px}nav button span{font-size:20px}}
-nav button.on{color:var(--brand)}
+nav{display:flex;background:linear-gradient(#262a30,#15191e);border-top:2px solid #c9a24a;box-shadow:0 -2px 10px rgba(0,0,0,.35);padding-bottom:var(--sab)}
+nav button{flex:1;position:relative;background:none;border:0;border-left:1px solid #2f343b;color:#e9cf8a;padding:6px 0 6px;font:700 10.5px 'Source Sans 3';letter-spacing:.2px;text-transform:uppercase;display:flex;flex-direction:column;align-items:center;gap:1px}
+nav button:first-child{border-left:0}
+nav button span{display:block;height:34px;line-height:0}
+nav button span img.ni{height:34px;width:34px;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(0,0,0,.55))}
+@media (max-width:520px){nav button{font-size:9.5px;letter-spacing:0}nav button span,nav button span img.ni{height:32px;width:32px}}
+nav button.on{color:#fff3c4;background:linear-gradient(#4a3c1c,#2a2412)}
+nav button.on::after{content:'';position:absolute;left:18%;right:18%;bottom:0;height:3px;border-radius:2px;background:#e8bf55;box-shadow:0 0 8px #e8bf55}
 .card{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 0 rgba(0,0,0,.25)}
 .card.tap{cursor:pointer}
 .row{display:flex;align-items:center;gap:8px}
@@ -70,7 +92,7 @@ nav button.on{color:var(--brand)}
 .chip.on{background:var(--gold);border-color:var(--gold);color:#1b1305}
 .card.ph2{position:relative;overflow:hidden}.card.ph2>img.hph{position:absolute;left:0;top:0;width:100%!important;height:100%;margin:0!important;border-radius:0!important;aspect-ratio:auto!important;object-fit:contain;object-position:right center;opacity:.42;z-index:0;-webkit-mask-image:linear-gradient(to right,transparent 5%,#000 55%);mask-image:linear-gradient(to right,transparent 5%,#000 55%)}.card.ph2>*:not(img){text-shadow:0 0 3px #fffdf4,0 0 6px #fffdf4}.card.ph2 .btn{text-shadow:none}html[data-theme=noche] .card.ph2>img.hph{opacity:.3;filter:brightness(.78);-webkit-mask-image:linear-gradient(to right,transparent 10%,#000 75%);mask-image:linear-gradient(to right,transparent 10%,#000 75%)}html[data-theme=noche] .card.ph2>*:not(img){text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 5px rgba(0,0,0,.75)}html[data-theme=noche] .card.ph2 .btn{text-shadow:none}html[data-theme=noche] .card.ph2 .sub,html[data-theme=noche] .card.ph2 .kv span{color:#e4decb}html[data-theme=noche] .card.ph2 .sb{filter:none}.card.ph2>*:not(img){position:relative;z-index:1}
 .ph2>img.hph.stl{position:relative;left:auto;top:auto;width:100%!important;height:auto;aspect-ratio:3/2!important;margin:0 0 8px!important;border-radius:12px!important;opacity:1;filter:none;-webkit-mask-image:none;mask-image:none;object-fit:cover;z-index:1;box-shadow:0 2px 8px rgba(0,0,0,.35)}
-.pph{aspect-ratio:900/937!important}.vph{aspect-ratio:900/720!important;margin:0 0 8px!important;width:100%!important;border-radius:12px!important}
+.pph{aspect-ratio:900/937!important}.vph{aspect-ratio:1294/944!important;margin:0 0 8px!important;width:100%!important;border-radius:12px!important}
 .hosp{position:relative;display:block;width:calc(100% + 24px);margin:-12px -12px 8px;border-radius:14px 14px 0 0;overflow:hidden;container-type:inline-size;background:#222;line-height:1.1}
 .hosp.in{width:100%;margin:0 0 8px;border-radius:12px}
 .hosp img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}
@@ -90,12 +112,104 @@ nav button.on{color:var(--brand)}
 .hero{position:relative;aspect-ratio:1.8;max-height:280px;border-radius:14px;overflow:hidden;margin-bottom:10px;background:#222;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .hero img{width:100%;height:100%;object-fit:cover;display:block}
 .hero b{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 8px;color:#fff;font:600 19px/1.1 'Oswald',Impact,sans-serif;letter-spacing:.06em;text-transform:uppercase;background:linear-gradient(transparent,rgba(0,0,0,.72))}
-.hero.paper{aspect-ratio:2;max-height:none}.hero.r125{aspect-ratio:1.25;max-height:none}.hero.sq{aspect-ratio:1;max-height:none}
+.hero.wide{aspect-ratio:2.29;max-height:none}.hero.paper{aspect-ratio:2.244;max-height:none}.hero.r125{aspect-ratio:1.25;max-height:none}.hero.sq{aspect-ratio:1;max-height:none}
 .seg{display:flex;background:var(--segbg);border-radius:10px;padding:3px;margin-bottom:10px}
 .seg button{flex:1;border:0;background:transparent;color:var(--segc);padding:8px 4px;border-radius:8px;font:700 13px 'Source Sans 3'}
 .seg button.on{background:var(--gold);color:#1b1305}
+.seg.mk{background:linear-gradient(#262a30,#15191e);border:2px solid #7d6a3a;border-radius:12px;padding:3px;box-shadow:inset 0 0 8px rgba(0,0,0,.6)}
+.seg.mk button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;color:#ecd28c;font:700 10.5px/1.1 'Source Sans 3';letter-spacing:.2px;text-transform:uppercase;padding:6px 2px 6px;border-radius:9px;position:relative}
+.seg.mk button img{width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(0,0,0,.55))}
+.seg.mk button.on{background:linear-gradient(#5a4720,#2c2412);color:#fff3c4;box-shadow:inset 0 0 0 1px #d9b24a}
+.seg.mk button.on::after{content:'';position:absolute;left:20%;right:20%;bottom:0;height:3px;border-radius:2px;background:#e8bf55;box-shadow:0 0 8px #e8bf55}
 .btn{display:block;width:100%;border:0;border-radius:12px;padding:12px;background:var(--green);color:#fff;font:700 16px 'Oswald';letter-spacing:.05em;text-transform:uppercase;margin-top:8px}
 .btn.gold{background:var(--gold);color:#1b1305}.btn.red{background:var(--red)}.btn.ghost{background:#e9dec4;color:#4a3c20}
+
+/* ===== Carreras: pantalla oscura con marcos dorados ===== */
+#main.dk{background:radial-gradient(120% 60% at 50% 0%,#18201f,#0d1114 70%)}
+#main.dk .hero{border:2px solid #b38f3c;box-shadow:0 0 14px rgba(232,191,85,.25),0 3px 10px rgba(0,0,0,.5)}
+#main.dk .note{background:linear-gradient(#26241a,#1b1a14)!important;border:1.5px solid #7a6330;border-radius:12px;color:#e9dfc3;box-shadow:inset 0 0 0 3px #15130e,inset 0 0 0 4px #4f4120}
+#main.dk .note b{color:#f4dc92}
+#main.dk .sub{color:#cdbf9c}
+#main.dk .btn.ghost{background:linear-gradient(#262a30,#15181c);color:#ecd28c;border:2px solid #b38f3c;border-radius:12px;box-shadow:inset 0 0 0 2px #14171a,0 0 10px rgba(232,191,85,.18);font-size:15px}
+#main.dk .btn.gold{background:linear-gradient(#f8dd7e,#dcae3f 55%,#b78620);color:#2a1d05;border:1px solid #fff0b0;box-shadow:0 0 12px rgba(232,191,85,.35),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(120,80,10,.35);text-shadow:0 1px 0 rgba(255,255,255,.4)}
+#main.dk .chip{background:linear-gradient(#212b27,#121916);border:2px solid #8a6f2f;color:#ecd28c;box-shadow:inset 0 0 0 1px #0d1210}
+#main.dk .chip.on{background:linear-gradient(#f8dd7e,#d9a93a 60%,#b78620);border-color:#fff0b0;color:#2a1d05;box-shadow:0 0 12px rgba(232,191,85,.45)}
+#main.dk .card:not([style*="background"]){background:linear-gradient(#1b2327,#11171a);border:2px solid #6e5a2a;color:#ece3cc;box-shadow:0 3px 10px rgba(0,0,0,.45),inset 0 0 0 1px #0c1012}
+#main[data-t=carreras] .card{padding-top:0;overflow:hidden}
+#main[data-t=carreras] .card>.row:first-child{margin:0 -12px 8px;padding:10px 12px;background:linear-gradient(#2f5240,#1f3a2c);border-bottom:2px solid #9a7d35}
+#main.dk .card:not([style*="background"]) .h{color:#f6ecd0}
+#main.dk .card:not([style*="background"]) .sub{color:#b9d3c0}
+#main.dk .title{color:#ecd28c;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+#main.dk .empty{color:#a9b3a6}
+#main.dk .legend{color:#9fb0a2!important}
+#main.dk .sb i{background:#0c1612;border:1px solid #8a6f2f;height:9px}
+#main.dk .sb b{background:linear-gradient(#7ad196,#2f7a4a)}
+#main.dk .sb.c b{background:linear-gradient(#ffe08a,#c9962f)}
+#main.dk .sb span{color:#e4dcc4}#main.dk .sb em{color:#f8e9b6}
+#main.dk .warn{color:#ff9b8c}
+/* ficha de caballo: marco dorado con tarjeta verde oscura */
+#main.dk .card.hc{background:linear-gradient(#1f3d31,#13261e);border:2px solid #b38f3c;border-radius:16px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.55),inset 0 0 0 3px #0f1c16,inset 0 0 0 4px #6e5a2a}
+#main.dk .card.hc>img.hph,#main.dk .card.hc>.hosp,#main.dk .card.hc>.ph2{border-bottom:3px solid #c9a24b;border-radius:13px 13px 0 0}
+#main.dk .card.hc .h{font-size:20px;color:#f8efd4}
+#main.dk .card.hc .sub{color:#bcd6c3}
+#main.dk .card.hc b{color:#f6e7b0}
+#main.dk .card.hc .badge.k{background:linear-gradient(#e8c460,#b78620);color:#2a1d05;border:1px solid #fff0b0}
+#main.dk .card.hc .dot{border-color:#e3bb52;width:14px;height:14px}
+/* mercado: mismas fichas con foto arriba y marco dorado */
+#main.dk .card.ph2{background:linear-gradient(#1f3d31,#13261e);border:2px solid #b38f3c;border-radius:16px;box-shadow:0 4px 14px rgba(0,0,0,.55),inset 0 0 0 3px #0f1c16,inset 0 0 0 4px #6e5a2a;color:#ece5cf}
+#main.dk .card.ph2>img.hph{position:relative;left:auto;top:auto;width:calc(100% + 24px)!important;height:auto;aspect-ratio:3/2!important;margin:-12px -12px 8px!important;border-radius:13px 13px 0 0!important;opacity:1;filter:none;-webkit-mask-image:none;mask-image:none;object-fit:cover;object-position:center 35%;border-bottom:3px solid #c9a24b;box-shadow:none;z-index:1}
+#main.dk .card.ph2>*:not(img){text-shadow:none}
+#main.dk .card.ph2 .h{font-size:19px;color:#f8efd4}
+#main.dk .card.ph2 .sub{color:#bcd6c3}
+#main.dk .card.ph2 b{color:#f6e7b0}
+#main.dk .card.ph2 .dot{border-color:#e3bb52;width:14px;height:14px}
+#main.dk .card.ph2 .badge.k{background:linear-gradient(#e8c460,#b78620);color:#2a1d05;border:1px solid #fff0b0}
+#main.dk .card.ph2 .btn:not(.gold):not(.ghost){background:linear-gradient(#3f7a56,#2a5a3c);border:1px solid #7fb08f}
+#main.dk .card.tap:not(.hc) .sub{color:#bcd6c3}
+#main.dk .kv{border-bottom:1px solid #2b3638;color:#e6dcc2}
+#main.dk .kv b{color:#f8e9b6}
+#main.dk .badge{background:linear-gradient(#e8c460,#b78620);color:#2a1d05;border:1px solid #fff0b0}
+#main.dk .badge.g{background:#1f3a2c;color:#bfe6c9;border-color:#4f7a5a}#main.dk .badge.r{background:#4a2420;color:#ffc6bd;border-color:#8c4a40}#main.dk .badge.y{background:#4a3c14;color:#ffe9a6;border-color:#8a6f2f}
+#main[data-t=pista] .seg.mk.pt button{flex-direction:row;justify-content:center;gap:6px;font-size:13px;padding:10px 4px;text-transform:none}
+#main.dk .title{display:flex;align-items:center;gap:10px;font-size:19px;letter-spacing:.06em}
+#main.dk .title::before,#main.dk .title::after{content:'';flex:1;height:2px;background:linear-gradient(90deg,transparent,#b38f3c 40%,#b38f3c 60%,transparent);border-radius:2px}
+#main[data-t=pista] .rec{grid-template-columns:96px 1fr}
+#main[data-t=pista] .rec .t{color:#f6dd8c;font-size:30px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#main[data-t=pista] .rec .d{color:#cdbf9c;font-size:14px}
+#main[data-t=pista] .rec .h{color:#f8efd4!important;font-size:20px}
+#main[data-t=pista] .card:not([style*="background"]){background:linear-gradient(#1f3d31,#13261e);border:2px solid #b38f3c;border-radius:14px;box-shadow:inset 0 0 0 3px #0f1c16,inset 0 0 0 4px #6e5a2a,0 3px 10px rgba(0,0,0,.45)}
+#main[data-t=pista] .rk{border-bottom:1px solid #2b3d36;color:#ece3cc}#main[data-t=pista] .rk small{color:#a9bfae}#main[data-t=pista] .rk.you{background:#4a3c14;color:#f6e9b0}
+#main[data-t=pista] .kv{border-bottom:1px solid #2b3d36}
+#sheetBody .note{background:linear-gradient(#26241a,#1b1a14)!important;border:1.5px solid #7a6330;border-radius:12px;color:#e9dfc3;box-shadow:inset 0 0 0 3px #15130e,inset 0 0 0 4px #4f4120}
+#sheetBody .note b{color:#f4dc92}
+#sheetBody .sub{color:#cdbf9c}
+#sheetBody .btn.ghost{background:linear-gradient(#262a30,#15181c);color:#ecd28c;border:2px solid #b38f3c;border-radius:12px;box-shadow:inset 0 0 0 2px #14171a,0 0 10px rgba(232,191,85,.18);font-size:15px}
+#sheetBody .btn.gold{background:linear-gradient(#f8dd7e,#dcae3f 55%,#b78620);color:#2a1d05;border:1px solid #fff0b0;box-shadow:0 0 12px rgba(232,191,85,.35),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(120,80,10,.35);text-shadow:0 1px 0 rgba(255,255,255,.4)}
+#sheetBody .chip{background:linear-gradient(#212b27,#121916);border:2px solid #8a6f2f;color:#ecd28c;box-shadow:inset 0 0 0 1px #0d1210}
+#sheetBody .chip.on{background:linear-gradient(#f8dd7e,#d9a93a 60%,#b78620);border-color:#fff0b0;color:#2a1d05;box-shadow:0 0 12px rgba(232,191,85,.45)}
+#sheetBody .card:not([style*="background"]){background:linear-gradient(#1b2327,#11171a);border:2px solid #6e5a2a;color:#ece3cc;box-shadow:0 3px 10px rgba(0,0,0,.45),inset 0 0 0 1px #0c1012}
+#sheetBody .card:not([style*="background"]) .h{color:#f6ecd0}
+#sheetBody .card:not([style*="background"]) .sub{color:#b9d3c0}
+#sheetBody .title{color:#ecd28c;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+#sheetBody .empty{color:#a9b3a6}
+#sheetBody .legend{color:#9fb0a2!important}
+#sheetBody .sb i{background:#0c1612;border:1px solid #8a6f2f;height:9px}
+#sheetBody .sb b{background:linear-gradient(#7ad196,#2f7a4a)}
+#sheetBody .sb.c b{background:linear-gradient(#ffe08a,#c9962f)}
+#sheetBody .sb span{color:#e4dcc4}#sheetBody .sb em{color:#f8e9b6}
+#sheetBody .warn{color:#ff9b8c}
+#sheetBody .kv{border-bottom:1px solid #2b3638;color:#e6dcc2}
+#sheetBody .kv b{color:#f8e9b6}
+#sheetBody .badge{background:linear-gradient(#e8c460,#b78620);color:#2a1d05;border:1px solid #fff0b0}
+#sheetBody .badge.g{background:#1f3a2c;color:#bfe6c9;border-color:#4f7a5a}#sheetBody .badge.r{background:#4a2420;color:#ffc6bd;border-color:#8c4a40}#sheetBody .badge.y{background:#4a3c14;color:#ffe9a6;border-color:#8a6f2f}
+#sheetBody .title{display:flex;align-items:center;gap:10px;font-size:19px;letter-spacing:.06em}
+#sheetBody .title::before,#sheetBody .title::after{content:'';flex:1;height:2px;background:linear-gradient(90deg,transparent,#b38f3c 40%,#b38f3c 60%,transparent);border-radius:2px}
+#sheetBody{background:linear-gradient(#1c2a26,#10171a)!important;border-top:3px solid #b38f3c;box-shadow:0 -4px 18px rgba(0,0,0,.6),inset 0 2px 0 #0f1c16}
+#sheetBody h3{color:#ecd28c;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+#sheetBody .grip{background:#b38f3c}
+#sheetBody p,#sheetBody .sub{color:#cdbf9c}
+#sheetBody input[type=text],#sheetBody select,#sheetBody input[type=number]{border:1.5px solid #8a6f2f}
+#main[data-t=crianza] .card:not([style*="background"]),#main[data-t=parejeras] .card:not([style*="background"]){border-radius:14px}
 .btn.sm{display:inline-block;width:auto;padding:8px 12px;font-size:13px;margin-top:0}
 .btn[disabled]{opacity:.4}
 .title{color:var(--ttl);font:700 13px 'Oswald';letter-spacing:.12em;text-transform:uppercase;margin:14px 2px 8px}
@@ -165,8 +279,8 @@ input[type=text]{color:#21190f;-webkit-text-fill-color:#21190f;caret-color:#2119
   header .brand b{font-size:18px}.money{font-size:20px}
   nav{grid-column:1;grid-row:2;flex-direction:column;border-top:0;border-right:1px solid #2a5a40;padding:14px 8px;gap:4px;background:#0a1f14}
   nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;font-size:15px;padding:12px 14px;border-radius:12px}
-  nav button:hover{background:#14402b;color:#fff}nav button.on{background:#15402b}
-  nav button span{font-size:22px}
+  nav button{border-left:0;text-transform:none;font-size:15px;letter-spacing:0}nav button:hover{background:#14402b;color:#fff}nav button.on{background:#15402b}nav button.on::after{display:none}
+  nav button span,nav button span img.ni{height:30px;width:30px}
   main{grid-column:2;grid-row:2;padding:18px 24px 28px}
   .sheet{align-items:center;justify-content:center;padding-bottom:0}
   .sheet-body{width:min(680px,92vw);max-height:90vh;border-radius:18px;padding:20px 22px}
@@ -201,20 +315,20 @@ html[data-theme=atardecer] .badge{background:#ecdcc0}html[data-theme=atardecer] 
 <script>setTimeout(function(){var e=document.getElementById("splash");if(e){e.classList.add("out");setTimeout(function(){e.remove()},600)}},1800)</script>
 <header>
   <div id="hJersey" data-act="setup"></div>
-  <div class="brand" data-act="setup"><b id="hName" data-act="setup">Tu cuadra</b><span>Hipódromo Sierra Dorada</span></div>
+  <div class="brand" data-act="setup"><b id="hName" data-act="setup">Tu cuadra</b></div>
   <div class="money"><div class="mrow"><i>USD</i><span id="hMoney">$0</span><em id="hDelta"></em></div><div class="wbar"><u id="hBar"></u></div><small id="hWeek">Semana 1</small></div>
   <button class="hbtn" data-act="week">Sem ▶</button>
   <button class="ibtn" data-act="menu">⋯</button>
 </header>
 <main id="main"></main>
 <nav id="nav">
-  <button data-act="tab" data-v="cuadra"><span>🐎</span>Cuadra</button>
-  <button data-act="tab" data-v="carreras"><span>🏁</span>Carreras</button>
-  <button data-act="tab" data-v="rancho"><span>🏡</span>Rancho</button>
-  <button data-act="tab" data-v="crianza"><span>🧬</span>Crianza</button>
-  <button data-act="tab" data-v="mercado"><span>💰</span>Mercado</button>
-  <button data-act="tab" data-v="pista"><span>🏆</span>Pista</button>
-  <button data-act="tab" data-v="parejeras"><span>🤝</span>Parejeras</button>
+  <button data-act="tab" data-v="cuadra"><span><img class="ni" src="img/nav_cuadra.webp" alt=""></span>Cuadra</button>
+  <button data-act="tab" data-v="carreras"><span><img class="ni" src="img/nav_carreras.webp" alt=""></span>Carreras</button>
+  <button data-act="tab" data-v="rancho"><span><img class="ni" src="img/nav_rancho.webp" alt=""></span>Rancho</button>
+  <button data-act="tab" data-v="crianza"><span><img class="ni" src="img/nav_crianza.webp" alt=""></span>Crianza</button>
+  <button data-act="tab" data-v="mercado"><span><img class="ni" src="img/nav_mercado.webp" alt=""></span>Mercado</button>
+  <button data-act="tab" data-v="pista"><span><img class="ni" src="img/nav_pista.webp" alt=""></span>Pista</button>
+  <button data-act="tab" data-v="parejeras"><span><img class="ni" src="img/nav_parejeras.webp" alt=""></span>Parejeras</button>
 </nav>
 
 <div id="sheet" class="sheet hidden"><div class="sheet-bg" data-act="close"></div><div class="sheet-body" id="sheetBody"></div></div>
@@ -233,11 +347,11 @@ html[data-theme=atardecer] .badge{background:#ecdcc0}html[data-theme=atardecer] 
 /* ============================================================
    DATOS Y FÓRMULAS
    ============================================================ */
-const DISTS=[110,220,250,330,350,400,440];
-const BASE_T={110:6.15,220:11.6,250:13.2,330:16.7,350:17.7,400:19.9,440:21.9};
+const DISTS=[110,220,250,300,330,350,400,440];
+const BASE_T={110:6.15,220:11.6,250:13.2,300:15.4,330:16.7,350:17.7,400:19.9,440:21.9};
 /* Speed Index (como el de AQHA): 100 = tiempo estándar de la distancia (promedio con que se ganan los clásicos
    graduados en las últimas 3 temporadas). Cada punto vale lo mismo en todas las distancias: 0.11% del tiempo base. */
-const SI_STD0={110:6.151,220:11.466,250:13.064,330:16.461,350:17.463,400:19.634,440:21.635},SI_K=0.8;
+const SI_STD0={110:6.151,220:11.466,250:13.064,300:15.19,330:16.461,350:17.463,400:19.634,440:21.635},SI_K=0.8;
 const siStd=D=>(typeof G!=='undefined'&&G&&G.siStd&&G.siStd[D])||SI_STD0[D];
 const siPts=D=>0.0011*BASE_T[D]/SI_K;
 /* tope del SI: empieza en 102 y sube ~1.5 por temporada hasta 110; arriba de 95 los puntos cuestan el doble */
@@ -340,7 +454,7 @@ const rOK=(r,h)=>{if(!rAgeOK(r,h))return false;if(r.uage&&!UAGE[r.uage](h))retur
 const ageNote=r=>{const nm=String((r&&r.name)||'');return /Futurity/i.test(nm)?' · Solo caballos de 2 años':/Derby/i.test(nm)?' · Solo caballos de 3 años':/Maturity|de Mayores/i.test(nm)?' · Caballos de 3 años y mayores':'';};
 const ruleTxt0=r=>r.usf?'🇺🇸 Invitacional en el Hipódromo de Texas: solo caballos que ganaron la calificatoria mexicana ('+USK(r.uk).QNAME+') esta temporada.':r.usq?'Calificatoria: el ganador recibe invitación al '+USK(r.uk).NAME+' (🇺🇸 Texas, semana 40).':r.tow?'Clásico Cuento del Viento: solo caballos que corrieron una carrera de Reclamación esta temporada.':r.tier==='cond'?'Maiden: solo caballos sin victorias.':r.al===4?'Allowance Abierto: caballos con 4 victorias o más.':r.al?(r.al===1?'Allowance 1: ganadores de una victoria.':`Allowance ${r.al}: caballos con hasta ${AL_MAX[r.al]} victorias.`):r.deb?'Futurity de debutantes: solo caballos que nunca han corrido (2 años).':r.gp2?'Clásico juvenil: solo caballos de 2 años (menores de 3).':r.gp3?'Clásico: caballos de 3 años y mayores.':'';
 const ruleTxt=r=>{const b=ruleTxt0(r),a=ageNote(r);return a?(b?b+a:a.slice(3)):b;};
-const PURSE={110:3050,220:5400,250:6300,330:7600,350:8300,400:9950,440:12300}; // dólares (USD)
+const PURSE={110:3050,220:5400,250:6300,300:7100,330:7600,350:8300,400:9950,440:12300}; // dólares (USD)
 const CLAIM=35000,CLAIM2=15000,clmOf=r=>(r&&r.clm)||CLAIM,CC={D:440,PURSE:550000,FEE:12500,NAME:'Gran Copa Campeón de Campeones'},MAXRS=20,MAXH=15;
 const nStable=()=>G.horses.filter(h=>!h.listed).length+G.horses.filter(h=>h.preg&&!h.listed).length;
 const fullStable=()=>false;
@@ -486,6 +600,7 @@ const SEED_RECORDS={
  110:{t:5.95,horse:'Relámpago Fugaz',stable:'Archivo del hipódromo'},
  220:{t:11.10,horse:'Centella Dorada',stable:'Archivo del hipódromo'},
  250:{t:12.65,horse:'Rayo Plateado',stable:'Archivo del hipódromo'},
+ 300:{t:14.80,horse:'Estrella Alazana',stable:'Archivo del hipódromo'},
  330:{t:15.95,horse:'Torbellino Rojo',stable:'Archivo del hipódromo'},
  350:{t:16.90,horse:'Viento Escarlata',stable:'Archivo del hipódromo'},
  400:{t:19.00,horse:'Halcón del Valle',stable:'Archivo del hipódromo'},
@@ -2059,8 +2174,8 @@ const fmtT=t=>t.toFixed(2)+' s';
 /* ============================================================
    RENDER
    ============================================================ */
-const HERO={cuadra:['cuadra','Mi cuadra'],carreras:['carreras','Carreras'],crianza:['crianza','Crianza y genética'],mercado:['mercado','Mercado'],pista:['pista',''],parejeras:['parejeras','']};
-function heroHTML(k){const x=HERO[k];if(!x)return'';return `<div class="hero${k==='pista'?' paper':k==='cuadra'?' r125':k==='parejeras'?' sq':''}"><img src="img/${x[0]}.webp" alt="" decoding="async" onerror="this.parentNode.style.display='none'">${x[1]?`<b>${x[1]}</b>`:''}</div>`;}
+const HERO={cuadra:['cuadra','Mi cuadra'],carreras:['carreras',''],crianza:['crianza','Crianza y genética'],mercado:['mercado',''],pista:['pista',''],parejeras:['parejeras','']};
+function heroHTML(k){const x=HERO[k];if(!x)return'';return `<div class="hero${k==='pista'?' paper':k==='cuadra'?' r125':k==='parejeras'?' sq':k==='carreras'?' wide':''}"><img src="img/${x[0]}.webp" alt="" decoding="async" onerror="this.parentNode.style.display='none'">${x[1]?`<b>${x[1]}</b>`:''}</div>`;}
 /* ---- blindaje: si algo falla, el juego no se congela y muestra la causa ---- */
 function errReport(e,where){
   try{window.__err={msg:String(e&&e.message||e),stack:String(e&&e.stack||'').split('\n').slice(0,6).join('\n'),where:where,tab:UI&&UI.tab,week:G&&G.week};
@@ -2094,7 +2209,7 @@ function render0(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===UI.tab));
   if(PJ.st==='room')pjSync();
   const f={rancho:rRancho,cuadra:rCuadra,carreras:rCarreras,crianza:rCrianza,mercado:rMercado,pista:rPista,parejeras:rParejeras}[UI.tab];
-  const st=$('#main').scrollTop;$('#main').innerHTML=heroHTML(UI.tab)+f();$('#main').scrollTop=st;try{fillPhotos();}catch(e){}
+  $('#main').classList.toggle('dk',['carreras','cuadra','rancho','mercado','pista','crianza','parejeras'].includes(UI.tab));$('#main').dataset.t=UI.tab;const st=$('#main').scrollTop;$('#main').innerHTML=heroHTML(UI.tab)+f();$('#main').scrollTop=st;try{fillPhotos();}catch(e){}
 }
 /* ===== Fotos de caballos y sementales (se recolorean según el pelaje) ===== */
 const PH={imgs:{},cache:{},busy:false};
@@ -2467,41 +2582,50 @@ function injHistHTML(h){
 }
 function phHorse(h,cls){if(h.inj&&injOf(h))return hospHTML(h,false);const k=phKind(h);if(k==='semental')return stalOr(h);return phImg(k,h.coat,null,null,k==='potro'?'hph pph':null);}
 const SALE2={n:0,ok:false,cache:{}};
-{const t=new Image(),m=new Image(),go=()=>{if(++SALE2.n===2)SALE2.ok=true;};t.onload=go;m.onload=go;t.src='img/foto_venta2.webp';m.src='img/venta_mask.png';SALE2.tpl=t;SALE2.mask=m;}
+{const t=new Image(),m=new Image(),go=()=>{if(++SALE2.n===2)SALE2.ok=true;};t.onload=go;m.onload=go;t.src='img/foto_venta3.webp';m.src='img/venta3_mask.png';SALE2.tpl=t;SALE2.mask=m;}
 function saleCard(h,own,trn){
   if(!SALE2.ok)return null;
-  const hh=(()=>{let v=0;for(const ch of String(h.id||h.name||'x'))v=(v*31+ch.charCodeAt(0))>>>0;return v;})(),alz=(14.2+((hh%19)/10)).toFixed(1).replace('.',' . ').replace(' . ','.')+' hh';
+  const hh=(()=>{let v=0;for(const ch of String(h.id||h.name||'x'))v=(v*31+ch.charCodeAt(0))>>>0;return v;})(),alz=(14.2+((hh%19)/10)).toFixed(1)+' hh';
   const male=h.sex!=='H',kind=h.sex==='H'?'Yegua':(h.status==='retired'?'Semental':'Potro');
   let br='—';try{br=breederOf(h)||'—';}catch(e){}
   const vals=[h.sireName&&h.sireName!=='—'?h.sireName:'—',h.damName&&h.damName!=='—'?h.damName:'—',br,trn||'—',ageText(h),male?'Macho':'Hembra',alz,own||'—'];
   const key=[h.coat,h.name,h.age,own,trn,vals.join('|')].join('#');if(SALE2.cache[key])return SALE2.cache[key];
-  const W=1152,Hh=768,K=W/1536,cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const x=cv.getContext('2d');
+  const W=1294,Hh=944,cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const x=cv.getContext('2d');
   x.drawImage(SALE2.tpl,0,0,W,Hh);
   const mc=document.createElement('canvas');mc.width=W;mc.height=Hh;const mx=mc.getContext('2d');mx.drawImage(SALE2.mask,0,0,W,Hh);const md=mx.getImageData(0,0,W,Hh).data;
   const coat=h.coat||'bayo';
   if(coat!=='tordillo'){
-    const id=x.getImageData(0,0,W,Hh),d=id.data,t=rgb2hsl(...hex2rgb(COAT_HEX[coat]||'#8a5530'));
-    for(let i=0;i<d.length;i+=4){const R=md[i]/255;if(R<.02)continue;const[hu,s,l]=rgb2hsl(d[i],d[i+1],d[i+2]);
-      const px=(i>>2)%W,py=((i>>2)/W)|0,mk=(py>650||(px<400&&py<470))?1-phSm(.88,.97,l):1-phSm(.985,1,l);const w=R*phSm(.1,.2,l)*mk;if(w<.02)continue;
-      const kk=l/.6,kc=Math.max(.6,Math.min(1.22,1+(kk-1)*.4));const nl=Math.max(.04,Math.min(.9,t[2]*kc));const o=hsl2rgb(t[0],Math.min(1,t[1]*(kk>1.1?Math.max(.7,1-(kk-1.1)*.3):.97)),nl);
+    const id=x.getImageData(0,0,W,Hh),d=id.data,t=rgb2hsl(...hex2rgb(COAT_HEX[coat]||'#8a5530')),LREF=.5,dark=coat==='bayo'||coat==='zaino'||coat==='negro';
+    const maneC={alazán:[20,.62,.2],palomino:[42,.5,.82]}[coat];
+    for(let i=0;i<d.length;i+=4){const R=md[i]/255;if(R<.02)continue;
+      const Pt=md[i+2]/255,Gm=md[i+1]/255,[hu,s,l]=rgb2hsl(d[i],d[i+1],d[i+2]);
+      const w=R*phSm(.04,.12,l);if(w<.02)continue;
+      const kk=l/LREF;let nh=t[0],ns=t[1],nl=Math.max(.025,Math.min(.92,t[2]*(1+(kk-1)*.95)));
+      if(Gm>.05){ /* crin y cola */
+        const q=Math.min(1,Gm*1.3);
+        if(dark){nl=nl*(1-q)+Math.max(.03,.035+.07*kk)*q;ns=ns*(1-q)+.1*q;}
+        else if(maneC){nh=nh*(1-q)+maneC[0]*q;ns=ns*(1-q)+maneC[1]*q;nl=nl*(1-q)+Math.min(.93,maneC[2]*(.7+.4*kk))*q;}
+      }
+      if(dark&&Pt>.05){const q=Math.min(1,Pt*1.2);nl=nl*(1-q)+Math.max(.025,.03+.06*kk)*q;ns=ns*(1-q)+.08*q;}
+      const o=hsl2rgb(nh,Math.min(1,ns),nl);
       d[i]=Math.round(d[i]*(1-w)+o[0]*w);d[i+1]=Math.round(d[i+1]*(1-w)+o[1]*w);d[i+2]=Math.round(d[i+2]*(1-w)+o[2]*w);}
     x.putImageData(id,0,0);
   }
   const fam='"Source Sans 3",Arial,sans-serif';
   x.textBaseline='middle';x.textAlign='left';
-  [515,558,607,650,695,742,783,832].forEach((y,i)=>{let txt=String(vals[i]);let fs=35*K;x.font='600 '+fs+'px '+fam;const mw=(640-215)*K,w=x.measureText(txt).width;if(w>mw){fs*=mw/w;x.font='600 '+fs+'px '+fam;}
-    x.lineJoin='round';x.lineWidth=4;x.strokeStyle='rgba(0,0,0,.85)';x.strokeText(txt,215*K,y*K);x.fillStyle=i===5?'#ffd25a':'#fff7dc';x.fillText(txt,215*K,y*K);});
-  x.textAlign='center';{const sub=kind+' de Gran Calidad';let fs=46*K;x.font='italic 600 '+fs+'px Georgia,"Times New Roman",serif';const w=x.measureText(sub).width,mw=410*K;if(w>mw){fs*=mw/w;x.font='italic 600 '+fs+'px Georgia,"Times New Roman",serif';}
-    const g=x.createLinearGradient(0,170*K,0,205*K);g.addColorStop(0,'#fff0b0');g.addColorStop(1,'#d9a62e');x.fillStyle=g;x.fillText(sub,1235*K,189*K);}
+  [477,518,559,599,640,681,722,763].forEach((y,i)=>{let txt=String(vals[i]);let fs=30;x.font='600 '+fs+'px '+fam;const mw=275,w=x.measureText(txt).width;if(w>mw){fs*=mw/w;x.font='600 '+fs+'px '+fam;}
+    x.lineJoin='round';x.lineWidth=4;x.strokeStyle='rgba(0,0,0,.55)';x.strokeText(txt,192,y);x.fillStyle=i===5?'#ffd25a':'#f6f3e6';x.fillText(txt,192,y);});
+  x.textAlign='center';{const sub=kind+' de Gran Calidad';let fs=34;x.font='600 '+fs+'px '+fam;const w=x.measureText(sub).width,mw=330;if(w>mw){fs*=mw/w;x.font='600 '+fs+'px '+fam;}
+    x.fillStyle='#3b2a08';x.fillText(sub,1077,187);}
   let u=null;try{u=cv.toDataURL('image/jpeg',.9);}catch(er){}
   return SALE2.cache[key]=u;
 }
 function ventaPhoto(h,own,trn){if(isFoal(h))return `<div style="position:relative">${phImg('potro',h.coat,null,null,'hph pph')}<div style="position:absolute;left:8px;bottom:8px;background:rgba(20,16,8,.78);color:#f3d98a;border:1px solid #c8a24a;border-radius:8px;padding:4px 10px;font:700 12px 'Oswald';letter-spacing:.08em;text-transform:uppercase">En venta · Potrillo · ${h.sex==='H'?'Hembra':'Macho'}</div></div>`;
-  {const u=saleCard(h,own,trn);if(u)return `<img class="hph vph" data-nat="1" style="aspect-ratio:3/2;width:100%;border-radius:12px" src="${u}" alt="">`;}
+  {const u=saleCard(h,own,trn);if(u)return `<img class="hph vph" data-nat="1" style="aspect-ratio:1294/944;width:100%;border-radius:12px" src="${u}" alt="">`;}
   const age=h.age<8?'Potrillo':(h.age<104?'1 Año':Math.floor(h.age/52)+' Años'),lab=isFoal(h)?'Potrillo':h.sex==='H'?'Yegua':(h.status==='retired'?'Semental':'Potro');
   return phImg('venta',h.coat,(h.sex==='H'?'Hembra':'Macho')+'~'+age+'~'+lab,null,'hph vph');}
 function horseCard(h){
-  return `<div class="card tap" data-act="horse" data-id="${h.id}">${phHorse(h)}
+  return `<div class="card tap hc" data-act="horse" data-id="${h.id}">${phHorse(h)}
     <div class="row"><span class="dot" style="background:${COAT_HEX[h.coat]}"></span><div class="h">${flg(h)} ${esc(h.name)}</div><span class="sub">${h.sex==='H'?'♀':'♂'}</span><span class="sp"></span>${status(h)}</div>
     <div class="sub" style="margin:2px 0 4px">${ageText(h)} · ${idealTxt(h)} · Rating ${Math.round(rating(h))}${h.si?' · '+siTag(h.si):''}</div>${soreLine(h)}
     ${statBars(h)}${bar('Condición',h.cond,'c')}${formLine(h)}<div class="sub" style="margin:2px 0 4px">Carreras esta temporada: <b>${h.rs||0}/${MAXRS}</b>${(h.rs||0)>=MAXRS?' · <span class="warn">límite alcanzado</span>':''}</div>
@@ -2691,8 +2815,6 @@ function rCuadra(){
   const upkeep=G.horses.reduce((s,h)=>s+upkOf(h),0);
   let h=misHTML()+evHTML()+goalsHTML()+`<div class="note">Gasto semanal: <b>${fmt(upkeep)} USD</b> · Corredores <b>${racersN()}/${maxRac()}</b> · ${G.horses.length} caballo${G.horses.length===1?'':'s'} en total. Toca un caballo para entrenar, retirar, vender o subastar. Tus yeguas, sementales y potros viven en el <b>🏡 Rancho</b>.</div><button class="btn ghost sm" data-act="slots" style="margin:0 0 8px">🏗 Establos: ${racersN()}/${maxRac()} · ampliar</button>`;
   {const ij=G.horses.filter(x=>x.inj);h+=`<div class="card" style="background:${ij.length?'#fde9e4':'#eaf3ea'};border:1px solid ${ij.length?'#e0a99d':'#b9d6b9'}"><div class="row"><b>🏥 Clínica veterinaria</b><span class="sp"></span><span class="badge ${ij.length?'r':'g'}">${ij.length?ij.length+' lesionado'+(ij.length>1?'s':''):'todos sanos'}</span></div><img src="img/clinica.webp" alt="" style="width:100%;border-radius:10px;margin:8px 0 4px">${ij.length?ij.map(x=>`<div class="kv"><span>🩹 ${esc(x.name)}</span><b>${esc((injOf(x)||{}).name||'Lesión')} · ${x.inj.wk} sem</b></div>`).join(''):'<div class="sub">Ningún caballo lesionado.</div>'}<button class="btn gold" style="margin-top:8px" data-act="clinic">Abrir clínica · tratamiento y cirugía</button></div>`;}
-  h+=`<button class="btn ghost" data-act="clinic">🏥 Clínica veterinaria${G.horses.some(x=>x.inj)?' · '+G.horses.filter(x=>x.inj).length+' lesionado(s)':''}</button>`;
-  const nr=G.horses.filter(inRanch).length;if(nr)h+=`<button class="btn ghost" data-act="tab" data-v="rancho">🏡 Ir a ${esc(ranchName())} · ${nr} en el rancho</button>`;
   if(!G.horses.some(x=>x.status==='race'&&!x.listed&&!isFoal(x)))h+=`<div class="note"><b>Aún no tienes caballos de carrera.</b> Ve a <b>Mercado → Subasta Sierra Dorada MX</b> y compra tu primer corredor, o cruza a tu yegua con un semental.</div>`;
   return h+hs.map(horseCard).join('');
 }
@@ -2717,7 +2839,7 @@ function calClassics(){
   for(const e of LL){
     const end=e.to||e.w,past=!e.every&&end<sw,now=e.every?sw%3===0:(sw>=e.w&&sw<=end);
     const win=e.g?done.find(c=>c.race===(e.dn||e.n)):null;
-    h+=`<div class="row" style="gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #e3d9bf;${past?'opacity:.55':''}"><div style="min-width:46px;font:700 15px 'Oswald',sans-serif;color:#3b4a2f">${e.to?'S'+e.w+'–'+e.to:'S'+e.w}</div><div style="flex:1"><div style="font-weight:600;font-size:14px">${esc(e.n)}</div><div class="sub">${e.D} yd · bolsa ${fmt(e.p)}${win?` · 🏆 ${esc(win.horse)} (${esc(win.stable)})`:''}</div></div><span class="badge" style="background:${gc(e.g)};color:#fff">${gt(e.g)}</span>${now?'<span class="badge y">AHORA</span>':past?'<span class="sub">✔</span>':''}</div>`;
+    h+=`<div class="row" style="gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #3a453d;${past?'opacity:.55':''}"><div style="min-width:46px;font:700 15px 'Oswald',sans-serif;color:#e8c46a">${e.to?'S'+e.w+'–'+e.to:'S'+e.w}</div><div style="flex:1"><div style="font-weight:600;font-size:14px">${esc(e.n)}</div><div class="sub">${e.D} yd · bolsa ${fmt(e.p)}${win?` · 🏆 ${esc(win.horse)} (${esc(win.stable)})`:''}</div></div><span class="badge" style="background:${gc(e.g)};color:#fff">${gt(e.g)}</span>${now?'<span class="badge y">AHORA</span>':past?'<span class="sub">✔</span>':''}</div>`;
   }}
   h+=GH('CATEGORÍAS')+'<div class="sub"><b>G1</b> Máxima élite · <b>G2</b> Alto nivel · <b>G3</b> Gran nivel · <b>Cal.</b> calificatoria</div>';
   h+='<div class="sub" style="margin-top:8px">🔨 Subasta Selecta: semanas 1–5 · Subasta de potros Futurity: semanas 20–23. 👑 Triple Corona: gana el Futurity Nacional, la Copa Sierra Juvenil y el Gran Premio Juvenil con un potro de 2 años ($5 millones).</div>';
@@ -2849,7 +2971,8 @@ function predictionHTML(){
 }
 const aSort=l=>UI.asort==='asc'?l.slice().sort((a,b)=>a.price-b.price):UI.asort==='desc'?l.slice().sort((a,b)=>b.price-a.price):l;
 function rMercado(){
-  let h=`<div class="seg"><button class="${UI.mtab==='sub'?'on':''}" data-act="mtab" data-v="sub">🇲🇽 Subasta MX</button><button class="${UI.mtab==='studs'?'on':''}" data-act="mtab" data-v="studs">Sementales</button><button class="${UI.mtab==='cuad'?'on':''}" data-act="mtab" data-v="cuad">Cuadras</button><button class="${UI.mtab==='leg'?'on':''}" data-act="mtab" data-v="leg">🧬 Genética</button><button class="${UI.mtab==='usr'?'on':''}" data-act="mtab" data-v="usr">🤝 Entre usuarios</button></div>`;
+  const mkb=(k,ic,t)=>`<button class="${UI.mtab===k?'on':''}" data-act="mtab" data-v="${k}"><img src="img/mkt_${ic}.webp" alt="">${t}</button>`;
+  let h=`<div class="seg mk">${mkb('sub','sub','Subasta MX')}${mkb('studs','studs','Sementales')}${mkb('cuad','cuad','Cuadras')}${mkb('leg','leg','Genética')}${mkb('usr','usr','Entre usuarios')}</div>`;
   if(UI.mtab==='usr')return h+rEntre();
   if(UI.mtab==='sub'){
     h+='<div class="note"><b>Subasta Sierra Dorada MX</b> · Subasta semanal: corredores, yeguas de cría, sementales y potros recién nacidos. Cambia cada semana; pagas un 15% sobre el valor de mercado (sementales y potros llevan su propio precio). 🔨 Cada lote sale a remate en vivo contra las cuadras rivales: el precio sube hasta donde haga falta, la reserva del vendedor es secreta y si no se alcanza queda como RNA. El precio de la ficha es solo una estimación. También puedes subastar tus caballos desde la Cuadra.</div>';
@@ -2938,10 +3061,19 @@ function rOut(){
 }
 function rPista(){
   const nOut=Object.keys(G.out||{}).length;
-  const seg=`<div class="seg"><button class="${UI.ptab==='out'?'':'on'}" data-act="ptab" data-v="main">Pista</button><button class="${UI.ptab==='out'?'on':''}" data-act="ptab" data-v="out">📤 Salidos del rancho (${nOut})</button></div>`;
+  const seg=`<div class="seg mk pt"><button class="${UI.ptab==='out'||UI.ptab==='hist'?'':'on'}" data-act="ptab" data-v="main">🏅 Récords</button><button class="${UI.ptab==='hist'?'on':''}" data-act="ptab" data-v="hist">🏆 Historia</button><button class="${UI.ptab==='out'?'on':''}" data-act="ptab" data-v="out">🏇 Salidos (${nOut})</button></div>`;
   if(UI.ptab==='out')return seg+rOut();
-  let h=seg+`<button class="btn gold" data-act="paper" style="margin-bottom:8px">📰 El Cuartero · ganadores de Clásicos y sementales</button>
-  <div class="row" style="gap:6px;margin-bottom:8px"><button class="btn gold" style="flex:1" data-act="trophies">🏆 Trofeos (${(G.trophies||[]).length})</button><button class="btn gold" style="flex:1" data-act="staff">🧑‍🏫 Staff y herrería</button></div>`;
+  const hist=UI.ptab==='hist';
+  let h=seg;
+  if(hist){
+    h+=`<button class="btn gold" data-act="paper" style="margin-bottom:8px">📰 El Cuartero · ganadores de Clásicos y sementales</button>`;
+    h+=`<div class="row" style="gap:6px;margin-bottom:8px;align-items:stretch"><button class="btn gold" style="flex:1;margin:0" data-act="trophies">🏆 Trofeos (${(G.trophies||[]).length})</button><button class="btn gold" style="flex:1;margin:0" data-act="hof">🏛 Salón de la Fama · ${(G.hof||[]).length}</button></div>`;
+  if(G.awardsHist&&G.awardsHist.length){const a=G.awardsHist[0];h+=`<div class="title">Premios · temporada ${a.season}</div><div class="card">`+a.list.map(x=>`<div class="kv"><span>${x.you?'🏆 ':''}<b>${x.c}</b><br><small class="sub">${esc(x.n)}${x.st?' · '+esc(x.st):''}</small></span><b>${x.you?'+'+fmt(x.p):''}</b></div>`).join('')+'</div>';}
+  if(G.hall&&G.hall.length){h+='<div class="title">Campeones de temporada</div><div class="card">'+G.hall.slice(0,5).map(x=>`<div class="kv"><span>Temp. ${x.season}: ${esc(x.stable)}${x.you?' ⭐':''}</span><span class="sub">Caballo del año: ${esc(x.horse)}</span></div>`).join('')+'</div>';}
+  if(G.news.length){h+='<div class="title">Noticias del hipódromo</div><div class="card">'+G.news.slice(0,10).map(n=>`<div class="kv"><span>${n}</span></div>`).join('')+'</div>';}
+    return h;
+  }
+  h+=`<div class="row" style="gap:6px;margin-bottom:8px"><button class="btn gold" style="flex:1" data-act="staff">⚒️ Staff y herrería</button></div>`;
   h+='<div class="title">Récords de pista</div>';
   h+=DISTS.map(D=>{const r=G.records[D];return `<div class="card"><div class="rec"><div><div class="d">${D} YD</div><div class="t">${r.t.toFixed(2)}</div></div>
     <div><div class="h" style="font-size:16px">${esc(r.horse)}${r.you?' ⭐':''}</div><div class="sub">${esc(r.stable)}${r.week?' · semana '+r.week:''}</div></div></div></div>`;}).join('');
@@ -2953,10 +3085,6 @@ function rPista(){
   h+='</div>';
   {const th=[...G.rivalHorses.filter(x=>!x.g&&x.sid!=null&&G.stables[x.sid]).map(x=>({x,st:stName(x.sid)})),...G.horses.map(x=>({x,st:G.name,you:1}))].filter(o=>(o.x.earnS||0)>0).sort((a,b)=>b.x.earnS-a.x.earnS).slice(0,10);
   if(th.length)h+=`<div class="title">Mejores caballos de la temporada</div><div class="card">`+th.map((o,i)=>`<div class="rk ${o.you?'you':''}"><b>${i+1}</b><div><b>${esc(o.x.name)}</b><small>${esc(o.st)} · 🏁 ${o.x.rs||0}/${MAXRS} carreras esta temp. · ${o.x.wins||0} 🥇 en ${o.x.races||0} en total</small></div><b>${fmt(o.x.earnS||0)}</b></div>`).join('')+'</div>';}
-  if(G.awardsHist&&G.awardsHist.length){const a=G.awardsHist[0];h+=`<div class="title">Premios · temporada ${a.season}</div><div class="card">`+a.list.map(x=>`<div class="kv"><span>${x.you?'🏆 ':''}<b>${x.c}</b><br><small class="sub">${esc(x.n)}${x.st?' · '+esc(x.st):''}</small></span><b>${x.you?'+'+fmt(x.p):''}</b></div>`).join('')+'</div>';}
-  h+=`<button class="btn gold" data-act="hof" style="margin:8px 0">🏛 Salón de la Fama · ${(G.hof||[]).length} caballos</button>`;
-  if(G.hall&&G.hall.length){h+='<div class="title">Campeones de temporada</div><div class="card">'+G.hall.slice(0,5).map(x=>`<div class="kv"><span>Temp. ${x.season}: ${esc(x.stable)}${x.you?' ⭐':''}</span><span class="sub">Caballo del año: ${esc(x.horse)}</span></div>`).join('')+'</div>';}
-  if(G.news.length){h+='<div class="title">Noticias del hipódromo</div><div class="card">'+G.news.slice(0,10).map(n=>`<div class="kv"><span>${n}</span></div>`).join('')+'</div>';}
   return h;
 }
 
@@ -3271,7 +3399,7 @@ let MUS=null;
 /* música de fondo: una pista por tema (Día, Atardecer, Noche), en loop al 25% por WebAudio (así el volumen también se respeta en iPhone) */
 const MTRK={dia:'',atardecer:'',noche:'audio/polvora_loop.mp3'}; /* se completa cuando lleguen las otras dos pistas */
 let MAUD=null,MGN=null;
-const mTheme=()=>document.documentElement.dataset.theme||'dia';
+const mTheme=()=>'noche';
 function musicStart(){
   try{
     if(!G||G.mute||G.nomus||(typeof RACE!=='undefined'&&RACE&&!RACE.done))return;
@@ -5087,7 +5215,7 @@ const TUT=[
  {i:'🏁',t:'Tu meta',b:'Eres dueño de una cuadra en el <b>Hipódromo Sierra Dorada</b>. Compra, cría y corre caballos de cuarto de milla, gana clásicos y logra la <b>Triple Corona</b> (Futurity Nacional, Copa Sierra Juvenil y Gran Premio Juvenil, para potros de 2 años). El tiempo avanza por semanas con el botón <b>Sem ▶</b>; 40 semanas son una temporada.'},
  {i:'🐎',t:'Tu cuadra',b:'Aquí ves a tus corredores (máximo <b>20</b>; los sementales y yeguas del rancho no cuentan). Cada caballo cuesta mantenimiento semanal. Toca uno para entrenarlo, curarlo, subastarlo o retirarlo.',go:'cuadra',gl:'Ir a Cuadra'},
  {i:'🔨',t:'Mercado',b:'En <b>Subasta Sierra Dorada MX</b> hay subasta cada semana. Para empezar compra un corredor con rating 55 o más que no sea muy caro: te debe alcanzar para las inscripciones. Los caballos que ves aquí tienen dueño y precio puestos por su cuadra.',go:'mercado',gl:'Ir al Mercado'},
- {i:'🏇',t:'Carreras',b:'Elige la distancia (110 a 440 yd) y la carrera: <b>Maiden</b> (sin victorias), <b>Reclamación</b> (otra cuadra puede reclamarte al caballo), <b>Allowance</b> y <b>Clásico</b>. Cada caballo corre máximo 20 carreras por temporada y se cansa: vigila su condición. Solo si calificas a un clásico o final puedes inscribir <b>2 caballos</b> en la misma carrera.',go:'carreras',gl:'Ir a Carreras'},
+ {i:'🏇',t:'Carreras',b:'Elige la distancia (110 a 440 yd, incluida la de 300) y la carrera: <b>Maiden</b> (sin victorias), <b>Reclamación</b> (otra cuadra puede reclamarte al caballo), <b>Allowance</b> y <b>Clásico</b>. Cada caballo corre máximo 20 carreras por temporada y se cansa: vigila su condición. Solo si calificas a un clásico o final puedes inscribir <b>2 caballos</b> en la misma carrera.',go:'carreras',gl:'Ir a Carreras'},
  {i:'🩹',t:'Salud',b:'Correr puede lesionar. Reduce el riesgo con herraduras al día, buena condición, fisioterapia, buen entrenador y descanso. La <b>clínica veterinaria</b> trata lesiones; las graves piden cirugía o el retiro.'},
  {i:'🏡',t:'Rancho y crianza',b:'Retira a tu yegua desde su ficha y llévala a <b>Crianza</b>: elige un semental de 🇲🇽 México o 🇺🇸 EE.UU. (cada temporada llegan otros, con otros valores), mira la predicción del potro y cruza. Nace en 4 semanas.',go:'crianza',gl:'Ir a Crianza'},
  {i:'🧬',t:'Genética y laboratorio',b:'Para sacar potros mucho mejores hay que <b>invertir</b>: compra <b>genética</b> local o de leyendas en <i>Mercado → Genética</i> y actívala; se aplica a todos tus potros futuros. El <b>laboratorio</b> sube velocidad, arranque, resistencia y condición, y abre más espacios genéticos. Dona sementales y yeguas retirados para avanzar sin pagar.',go:'lab',gl:'Abrir laboratorio'},
@@ -5135,7 +5263,6 @@ function helpSheet(){
   openSheet(`<h3>Cómo se juega</h3>
   <p class="sub">1) Empiezas solo con una yegua de cría. Compra corredores en <b>Subasta Sierra Dorada MX</b> o cruza a tu yegua con un semental.<br>2) Inscribe a tus caballos en carreras de 110 a 440 yd contra las cuadras rivales: <b>Maiden</b> (solo caballos sin victorias), <b>Allowance</b> y <b>Clásicos</b>, que llevan el nombre de las leyendas y se corren a su distancia. Gana bolsa según tu lugar y busca romper el <b>récord de pista</b>.<br>3) Entrena atributos (cuesta dinero y condición).<br>4) <b>Retira</b> a tus mejores caballos: los machos pasan a semental (puedes ofrecerlos al servicio de otras cuadras y cobrar) y las yeguas a cría.<br>5) El año se divide en <b>temporadas de 40 semanas</b>: al terminar se corona a la cuadra campeona (bono de $10,000 si eres tú) y al caballo del año.<br>5b) El <b>veterinario</b> cobra US$5,000 por cada cruza y, para caballos en competencia, aplica sueros y suplementos (Básico, Intermedio o Premium) que recuperan condición.<br>6) Puedes vender ya (80%) o <b>subastar</b> tus caballos en la Subasta Sierra Dorada MX por un precio incierto.<br>7) Avanza la semana con <b>Sem ▶</b>: pagas mantenimiento, nacen los potros y las cuadras rivales siguen compitiendo.</p>
   <button class="btn ghost" data-act="tut" data-v="0">📖 Tutorial</button>
-  <button class="btn ghost" data-act="theme">🎨 Tema: ${({dia:'Día',atardecer:'Atardecer',noche:'Noche'})[document.documentElement.dataset.theme]||'Día'} (tocar para cambiar)</button>
   <button class="btn ghost" data-act="achs">🏅 Logros y metas${G.noAch?' (ocultos)':''}</button>
   <button class="btn ghost" data-act="memorial">🕊 Memorial</button>
   <button class="btn ghost" data-act="feedsheet">🌾 Pólvora Nutrición (alimento y suplementos)</button>
@@ -5363,6 +5490,7 @@ function setupSheet(init){
    ============================================================ */
 const PJ_FX={bic:{inj:1.2,cond:3},est:{inj:1.5,cond:6},ana:{inj:2,cond:10}};
 const PJ_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',PJ_PFX='qhsp-',PJ_MAX=2,PJ_PUB=6,PJ_V=2;
+const PJ_DISTS=DISTS.filter(d=>d!==300); /* parejeras: mismas 7 distancias de siempre para no romper la compatibilidad en línea */
 const pjNew=()=>({st:'lobby',role:null,code:'',pub:false,link:null,links:{},peer:null,opp:null,roster:[],me:null,prev:null,D:220,sel:{hid:null,drugs:[],bet:0,ready:false,alias:'',jk:'J0'},msg:'',pending:null,t:0,chat:[],ct:[],draft:''});
 let PJ=pjNew();
 const pjRec=()=>{G.pj=G.pj||{w:0,l:0,won:0,lost:0,hist:[]};return G.pj;};
@@ -5387,7 +5515,7 @@ function pjMySel(){
 }
 function pjCleanSel(m){
   if(!m||typeof m!=='object')return null;
-  const o={D:DISTS.includes(+m.D)?+m.D:null,bet:Math.round(pjNum(m.bet,0,1e12,0)),ready:!!m.ready,h:null};
+  const o={D:PJ_DISTS.includes(+m.D)?+m.D:null,bet:Math.round(pjNum(m.bet,0,1e12,0)),ready:!!m.ready,h:null};
   if(m.h&&typeof m.h==='object'){const x=m.h;
     o.h={n:pjClean(x.n)||'Caballo',coat:COAT_HEX[x.coat]?x.coat:'alazán',sex:x.sex==='H'?'H':'M',sr:pjClean(x.sr)||'—',P:pjNum(x.P,0,200,0),rc:pjNum(x.rc,0.05,0.6,0.3),st:Math.round(pjNum(x.st,0,100,50)),sa:Math.round(pjNum(x.sa,0,100,50)),cd:Math.round(pjNum(x.cd,0,100,50)),dr:!!x.dr};}
   if(!o.h)o.ready=false;
@@ -5600,7 +5728,7 @@ function pjGuestRecv(m){
     if(PJ.opp)return;
     const i=m.info||{};
     PJ.opp={name:pjClean(m.name)||'Anfitrión',c1:pjCol(m.c1),c2:pjCol(m.c2)};clearTimeout(PJ.t);PJ.msg='';
-    PJ.prev={D:DISTS.includes(+i.D)?+i.D:220,bet:Math.round(pjNum(i.bet,0,1e12,0)),n:Math.round(pjNum(i.n,1,PJ_MAX,1)),names:(Array.isArray(i.names)?i.names:[]).slice(0,PJ_MAX).map(pjClean),pub:!!i.pub};
+    PJ.prev={D:PJ_DISTS.includes(+i.D)?+i.D:220,bet:Math.round(pjNum(i.bet,0,1e12,0)),n:Math.round(pjNum(i.n,1,PJ_MAX,1)),names:(Array.isArray(i.names)?i.names:[]).slice(0,PJ_MAX).map(pjClean),pub:!!i.pub};
     if(PJ.st==='search'&&PJ.prev.n>=PJ_MAX){PJ.opp=null;PJ.next();return;}
     PJ.st='preview';PJ.next=null;render();
     return;
@@ -5611,7 +5739,7 @@ function pjGuestRecv(m){
     const pl=(Array.isArray(m.players)?m.players:[]).slice(0,PJ_MAX).map(p=>({pid:pjPid(p&&p.pid),name:pjClean(p&&p.name)||'Jugador',c1:pjCol(p&&p.c1),c2:pjCol(p&&p.c2),host:!!(p&&p.host),sel:pjCleanSel(p&&p.sel)||{D:null,bet:0,ready:false,h:null}}));
     PJ.me=pjPid(m.you);PJ.pub=!!m.pub;
     let reset=false;
-    if(DISTS.includes(+m.D)&&+m.D!==PJ.D){PJ.D=+m.D;reset=true;}
+    if(PJ_DISTS.includes(+m.D)&&+m.D!==PJ.D){PJ.D=+m.D;reset=true;}
     const old={};(PJ.roster||[]).forEach(p=>{old[p.pid]=pjKey(p.sel);});
     pl.forEach(p=>{if(p.pid!==PJ.me&&old[p.pid]!=null&&old[p.pid]!==pjKey(p.sel))reset=true;});
     PJ.roster=pl;
@@ -5671,7 +5799,7 @@ function pjOnGo(m){
   const abort=t=>{pjSend({t:'abort',id:m.id,m:t});};
   if(RACE){abort('está en otra carrera');return;}
   const D=+m.D;
-  if(!DISTS.includes(D)||D!==PJ.D||!Array.isArray(m.ents)||m.ents.length<2||m.ents.length>PJ_MAX||!m.bets||typeof m.bets!=='object'){abort('datos inválidos');return;}
+  if(!PJ_DISTS.includes(D)||D!==PJ.D||!Array.isArray(m.ents)||m.ents.length<2||m.ents.length>PJ_MAX||!m.bets||typeof m.bets!=='object'){abort('datos inválidos');return;}
   if(!PJ.sel.ready){abort('cambió su configuración');return;}
   const bad=pjValidMine();if(bad){abort('no le alcanza el dinero o su caballo no está apto');return;}
   const mine=pjMySel();
@@ -5832,7 +5960,7 @@ function pjAiCard(){
    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${els.length?els.map(h=>`<button class="btn sm ${PJ.sel.hid===h.id?'gold':'ghost'}" data-act="pjrh" data-id="${h.id}">${esc(h.name)} · R${Math.round(rating(h))}</button>`).join(''):'<div class="sub">No tienes caballos aptos (en forma y sin lesión).</div>'}</div>
    ${pjJkHTML()}
    <div class="sub" style="margin-top:8px">Distancia</div>
-   <div class="seg" style="flex-wrap:wrap">${DISTS.map(d=>`<button class="${PJ.D===d?'on':''}" data-act="pjd0" data-v="${d}">${d}</button>`).join('')}</div>
+   <div class="seg" style="flex-wrap:wrap">${PJ_DISTS.map(d=>`<button class="${PJ.D===d?'on':''}" data-act="pjd0" data-v="${d}">${d}</button>`).join('')}</div>
    <div class="sub" style="margin-top:8px">Apuesta</div>
    <input id="pjBetR" type="text" inputmode="numeric" value="${PJ.rbet||''}" placeholder="$0" style="margin-top:4px">
    <div class="sub" style="margin-top:4px">Tienes ${fmt(G.money)}.</div>
@@ -5866,7 +5994,7 @@ function pjRChallenge(rid,Dsel){
   if(b>cash*0.4)msg=`“Esa apuesta me sale muy alta para mi caja. Baja la apuesta y hablamos.”`;
   else if(pr<need){
     /* contrapropuesta: la distancia donde su caballo se defiende mejor */
-    const best=DISTS.map(d=>({d,p:pjRPr(h,r,d)})).sort((x,y)=>y.p-x.p)[0];
+    const best=PJ_DISTS.map(d=>({d,p:pjRPr(h,r,d)})).sort((x,y)=>y.p-x.p)[0];
     if(best&&best.d!==D&&best.p>=need){kind='alt';ND=best.d;alt=best.p;msg=`“A ${D} yardas no me conviene, pero mi ${esc(r.name)} rinde a <b>${ND} yardas</b>. Si quieres, corremos ahí.”`;}
     else msg=`“Tu caballo está muy por encima del mío en cualquier distancia. Busca a otro de mi cuadra.”`;
   }
@@ -5879,7 +6007,7 @@ function pjRChallenge(rid,Dsel){
    <button class="btn ghost" data-act="pjrs" data-v="${r.sid}">${kind==='decline'?'Elegir otro caballo':'Mejor no'}</button>`);
 }
 function pjRGo(rid,b,Dn){
-  if(Dn&&DISTS.includes(+Dn))PJ.D=+Dn;
+  if(Dn&&PJ_DISTS.includes(+Dn))PJ.D=+Dn;
   const r=RH(rid),h=H(PJ.sel.hid);if(!r||!h||!pjElig(h)||!pjOkR(r)){toast('Ese enfrentamiento ya no es posible');closeSheet();return;}
   const st=G.stables[r.sid],D=PJ.D;b=pjMoney(b);
   if(b+pjJkFee(b)>G.money){toast('No te alcanza para la apuesta y el jinete');return;}
@@ -5915,7 +6043,7 @@ function rParejeras(){
     ${pjAiCard()}
     <div class="card"><div class="title">Tu sala</div>
       <div class="sub" style="margin-top:4px">Distancia</div>
-      <div class="seg" style="flex-wrap:wrap">${DISTS.map(d=>`<button class="${PJ.D===d?'on':''}" data-act="pjd0" data-v="${d}">${d}</button>`).join('')}</div>
+      <div class="seg" style="flex-wrap:wrap">${PJ_DISTS.map(d=>`<button class="${PJ.D===d?'on':''}" data-act="pjd0" data-v="${d}">${d}</button>`).join('')}</div>
       <div class="sub" style="margin-top:8px">Apuesta de la sala (tu rival la verá antes de entrar)</div>
       <input id="pjBet0" type="text" inputmode="numeric" value="${PJ.sel.bet||''}" placeholder="$0" style="margin-top:4px">
       <div class="sub" style="margin-top:4px">Tienes ${fmt(G.money)}.</div>
@@ -5950,7 +6078,7 @@ function rParejeras(){
   if(host){const pv=Object.values(PJ.links).filter(l=>l.st==='preview');if(pv.length)h+=`<div class="sub" style="margin:0 2px 8px">🔎 Viendo tu sala: ${pv.map(l=>esc(l.name)).join(', ')}</div>`;}
   h+=`<div class="card" id="pjOpp">${pjPlayersHTML()}</div>
   <div class="title" style="color:var(--muted)">Distancia ${host?'':'(la elige el anfitrión)'}</div>
-  ${host?`<div class="seg" style="flex-wrap:wrap">${DISTS.map(d=>`<button class="${PJ.D===d?'on':''}" data-act="pjdist" data-v="${d}">${d}</button>`).join('')}</div>`:`<div class="sub"><b>${PJ.D} yd</b></div>`}
+  ${host?`<div class="seg" style="flex-wrap:wrap">${PJ_DISTS.map(d=>`<button class="${PJ.D===d?'on':''}" data-act="pjdist" data-v="${d}">${d}</button>`).join('')}</div>`:`<div class="sub"><b>${PJ.D} yd</b></div>`}
   <div class="title" style="color:var(--muted)">Tu caballo</div>
   ${els.length?els.map(x=>`<div class="card tap" data-act="pjhorse" data-id="${x.id}" style="${PJ.sel.hid===x.id?'outline:2px solid var(--gold)':''}"><div class="row"><span class="dot" style="background:${COAT_HEX[x.coat]}"></span><div class="h">${esc(x.name)}</div><span class="sp"></span><span class="sub">Rating ${Math.round(rating(x))} · Cond ${Math.round(x.cond)}</span></div></div>`).join(''):'<div class="note">No tienes caballos aptos (deben estar sanos, en competencia y con condición de 40 o más).</div>'}
   ${pjJkHTML()}
@@ -5999,14 +6127,14 @@ function pjAction(a,t){
   switch(a){
     case 'pjsearch':pjSearch();break;
     case 'pjhost':pjHost();break;
-    case 'pjd0':{if(PJ.st==='lobby'&&DISTS.includes(+v)){PJ.D=+v;render();}break;}
+    case 'pjd0':{if(PJ.st==='lobby'&&PJ_DISTS.includes(+v)){PJ.D=+v;render();}break;}
     case 'pjenter':{
       if(PJ.st!=='preview')break;
       PJ.st='room';PJ.D=PJ.prev.D;PJ.sel.bet=Math.min(PJ.prev.bet,Math.max(0,Math.floor(G.money)));PJ.sel.ready=false;PJ.msg='';
       pjSend({t:'enter'});pjSendSel();render();break;}
     case 'pjjoin':{const e=$('#pjCode');pjJoin(e?e.value:'');break;}
     case 'pjleave':{const was=PJ.st,host=PJ.role==='host';pjDestroy();if(was==='room')toast(host?'Cerraste la sala':'Saliste de la sala');render();break;}
-    case 'pjdist':{if(PJ.role!=='host'||!DISTS.includes(+v))break;PJ.D=+v;pjChanged();render();break;}
+    case 'pjdist':{if(PJ.role!=='host'||!PJ_DISTS.includes(+v))break;PJ.D=+v;pjChanged();render();break;}
     case 'pjhorse':{PJ.sel.hid=id;pjChanged();render();break;}
     case 'pjjk':{if(STAFF.J.some(m=>m.id===id))PJ.sel.jk=id;pjChanged();render();break;}
     case 'pjdrug':{const i=PJ.sel.drugs.indexOf(id);if(i>=0)PJ.sel.drugs.splice(i,1);else if(PJ_FX[id])PJ.sel.drugs.push(id);pjChanged();render();break;}
@@ -6535,7 +6663,10 @@ G=load();try{mgGuard();sigCheck();}catch(e){}
 if(G&&G.horses&&G.stables){if(!G.tut)G.tut={done:1};G.neg=G.neg||{};ensureLvl();try{buildMap();healFields();}catch(e){}G.earnS=G.earnS||0;G.ranch=G.ranch||'Rancho Los Potreros';G.hall=G.hall||[];G.priceIdx=G.priceIdx||[];G.tx=G.tx||[];G.classics=G.classics||[];G.sireW=G.sireW||{};G.kids=G.kids||{};G.trophies=G.trophies||[];G.crowns=G.crowns||[];[G.horses,G.rivalHorses].forEach(a=>a.forEach(h=>{if(h.aafQ&&!h.fq)h.fq={aaf:h.aafQ};}));G.rstuds=G.rstuds||[];G.horses.forEach(h=>{if(!h.br&&h.damId)h.br='me';});if(!G.staff)G.staff={T:{id:'T0',s:1},J:{id:'J0',s:1},F:{id:'F0',s:1}};while(G.stables.length<RIVALS.length){const si=G.stables.length;G.stables.push(Object.assign({earn:0,wins:0},RIVALS[si]));for(let k=0;k<8;k++)G.rivalHorses.push(mkRival(si));}if(!G.nm2){const old=new Set((G.horses||[]).map(x=>x.name));G.nm2=1;const ctx=nameCtx();
   [G.rivalHorses,G.auction].forEach(a=>(a||[]).forEach(h=>{ctx.u.delete((h.name||'').toLowerCase());}));
   [G.rivalHorses,G.auction].forEach(a=>(a||[]).forEach(h=>{h.name=genName(h.sex,false,ctx);}));}
+try{G.records=G.records||{};DISTS.forEach(D=>{if(!G.records[D])G.records[D]=Object.assign({week:0,you:false},SEED_RECORDS[D]);});}catch(e){}
 G.rivalHorses.forEach(h=>{if(!h.damName)h.damName=genName('H',true);});G.rivalHorses.forEach(h=>{if(!h.sireName)h.sireName=Math.random()<0.5?pick(allSireNames()):genName('M');});[G.horses,G.rivalHorses,G.auction].forEach(a=>(a||[]).forEach(h=>{h.dist=snapDist(h.dist);}));G.records=G.records||{};for(const D of DISTS)if(!G.records[D])G.records[D]=Object.assign({week:0,you:false},SEED_RECORDS[D]);G.out=G.out||{};G.rivalHorses.forEach(h=>{if(h.ex&&h.exFrom===G.name&&!G.out[h.name])G.out[h.name]={n:h.name,sx:h.sex,st:stName(h.sid),w0:G.week,s0:curSeason(),bred:h.br==='me'?1:0,r:0,w:0,e:0,gp:0,es:0,ss:curSeason(),log:[],sire:h.sireName||'—',dam:h.damName||'—'};});applyStaffFees();buildMap();ensureRStuds();
+  /* distancia nueva (300 yd): si la partida no la trae, agrega sus carreras de esta semana */
+  try{if(!G.races.some(r=>r.D===300&&!r.ran)){G.races=G.races.concat(genRaces().filter(r=>r.D===300));}}catch(e){}
   /* partidas guardadas antes de las nuevas reglas: renueva las carreras normales con los nombres y reglas nuevos */
   try{const old=G.races.some(r=>!r.ran&&!r.fut&&!r.cc&&!r.aaf&&!r.aafq&&!r.deb&&!r.tow&&((r.tier==='clasico'&&!r.al)||(r.tier==='cond'&&!/^Maiden/.test(r.name))||(r.tier==='gp'&&!r.gp3&&!r.gp2)));
     if(old){const keep=G.races.filter(r=>r.fut||r.cc||r.aaf||r.aafq||r.deb||r.tow);G.races=keep.concat(genRaces());
